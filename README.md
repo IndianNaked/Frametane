@@ -6,7 +6,7 @@
 
 **A fast video editor for game clips on Windows.**
 
-[Download for Windows](https://github.com/IndianNaked/Venturi-Windows/releases/latest) •
+[Download for Windows](https://github.com/IndianNaked/Frametane/releases/latest) •
 [Build from source](docs/BUILDING.md) •
 [Motion blur](docs/MOTION_BLUR.md) •
 [Architecture](ARCHITECTURE.md)
