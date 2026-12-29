@@ -76,20 +76,22 @@ foreach ($p in $Packages) {
 
 $Flow = Join-Path $Deps 'svpflow'
 $Stamp = Join-Path $Flow '.stamp'
-$Id = 'open-svpflow-0.1.6'
+# The suffix changes with the way it is built.
+$Id = 'open-svpflow-0.1.6-2'
 if ((Test-Path $Stamp) -and ((Get-Content $Stamp -Raw).Trim() -eq $Id)) {
     Write-Host "${Id}: already built"
     return
 }
 Write-Host "${Id}: building"
 . (Join-Path $PSScriptRoot 'windows-env.ps1')
+. (Join-Path $PSScriptRoot 'windows-paths.ps1')
 $Source = Join-Path $Deps 'svpflow-src'
 $Target = Join-Path $Source 'target'
 Push-Location $Source
 try {
     # cargo reports progress on stderr, which is not an error.
     $ErrorActionPreference = 'Continue'
-    & cargo build --release --locked --target-dir $Target -p svpflow-capi -p svpflow1 -p svpflow2
+    & cargo build @CargoPathArguments --release --locked --target-dir $Target -p svpflow-capi -p svpflow1 -p svpflow2
     $ErrorActionPreference = 'Stop'
     if ($LASTEXITCODE -ne 0) { throw "${Id}: cargo failed with exit code $LASTEXITCODE" }
 } finally {
@@ -97,7 +99,9 @@ try {
 }
 New-Item -ItemType Directory -Force $Flow | Out-Null
 foreach ($dll in 'open_svpflow.dll', 'svpflow1_vs.dll', 'svpflow2_vs.dll') {
-    Copy-Item (Join-Path $Target "release\$dll") $Flow
+    $Built = Join-Path $Target "release\$dll"
+    Assert-NoLocalPaths $Built
+    Copy-Item $Built $Flow
 }
 Copy-Item (Join-Path $Source 'LICENSE') $Flow
 Remove-Item -Recurse -Force $Target

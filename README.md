@@ -4,6 +4,8 @@
 > affiliated with or endorsed by the Venturi project: please report problems
 > with this version here, not there.
 >
+> **[Download for Windows](https://github.com/IndianNaked/Venturi-Windows/releases/latest)**
+>
 > What it adds:
 > - **Windows 10/11 x64**: scripts to set up, build and package it. See
 >   [Building on Windows](docs/BUILDING.md#building-on-windows).

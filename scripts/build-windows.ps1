@@ -10,6 +10,7 @@ $Root = Split-Path -Parent $PSScriptRoot
 
 & (Join-Path $PSScriptRoot 'setup-windows.ps1')
 . (Join-Path $PSScriptRoot 'windows-env.ps1')
+. (Join-Path $PSScriptRoot 'windows-paths.ps1')
 
 function Invoke-Checked([string]$Exe, [string[]]$Arguments) {
     # cargo reports progress on stderr, which is not an error.
@@ -22,7 +23,7 @@ function Invoke-Checked([string]$Exe, [string[]]$Arguments) {
 Remove-Item Env:RUSTFLAGS -ErrorAction SilentlyContinue
 Push-Location $Root
 try {
-    Invoke-Checked 'cargo' @('build', '--locked', '-p', 'vv-app', '--profile', $Profile)
+    Invoke-Checked 'cargo' (@('build') + $CargoPathArguments + @('--locked', '-p', 'vv-app', '--profile', $Profile))
 } finally {
     Pop-Location
 }
@@ -36,6 +37,7 @@ New-Item -ItemType Directory -Force $Dist | Out-Null
 
 $Exe = Join-Path $Dist 'venturi.exe'
 Copy-Item (Join-Path $Root "target\$Profile\vv-app.exe") $Exe
+Assert-NoLocalPaths $Exe
 Copy-Item (Join-Path $env:FFMPEG_DIR 'bin\*.dll') $Dist
 Copy-Item (Join-Path $Root 'LICENSE') (Join-Path $Dist 'LICENSE.txt')
 Copy-Item (Join-Path $env:FFMPEG_DIR 'LICENSE') (Join-Path $Dist 'LICENSE-FFmpeg.txt')
