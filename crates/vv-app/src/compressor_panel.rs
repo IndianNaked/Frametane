@@ -289,7 +289,7 @@ pub(crate) fn show(
         "compressor_preset",
         &mut shape,
         &builtin,
-        state,
+        &mut state.preset_name,
         presets,
     );
     if changed {
@@ -318,7 +318,7 @@ pub(crate) fn preset_bar<P: Clone + PartialEq>(
     id_salt: &str,
     params: &mut P,
     builtin: &[(&'static str, P)],
-    state: &mut EffectPanelState,
+    typed_name: &mut String,
     presets: &mut Vec<Preset<P>>,
 ) -> bool {
     let current = builtin
@@ -371,7 +371,7 @@ pub(crate) fn preset_bar<P: Clone + PartialEq>(
 
         let save = ui.button(t!("mixer.preset_save"));
         if save.clicked() {
-            state.preset_name = presets
+            *typed_name = presets
                 .iter()
                 .find(|p| p.params == *params)
                 .map(|p| p.name.clone())
@@ -382,11 +382,11 @@ pub(crate) fn preset_bar<P: Clone + PartialEq>(
             .show(|ui| {
                 ui.set_min_width(220.0);
                 ui.label(t!("mixer.preset_name"));
-                let edit = ui.text_edit_singleline(&mut state.preset_name);
+                let edit = ui.text_edit_singleline(typed_name);
                 if save.clicked() {
                     edit.request_focus();
                 }
-                let name = state.preset_name.trim().to_owned();
+                let name = typed_name.trim().to_owned();
                 if presets.iter().any(|p| p.name == name) {
                     ui.weak(t!("mixer.preset_replaces"));
                 }

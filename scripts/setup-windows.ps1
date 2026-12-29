@@ -2,6 +2,7 @@
 #   - FFmpeg shared libraries, headers and MSVC import libraries (GPL build,
 #     with libx264, librubberband, AMF, NVENC and Vulkan video)
 #   - libclang, for ffmpeg-sys-next's bindgen
+#   - Open-SVPFlow, the library of the motion blur, built here from source
 # Needs no administrator rights. Rust and the Visual Studio C++ build tools
 # are expected to be installed already.
 #
@@ -29,6 +30,14 @@ $Packages = @(
         Sha256 = '4dd2d3b82fab35e2bf9ca717d7b63ac990a3519c7e312f19fa8e86dcc712f7fb'
         Root   = 'libclang-18.1.1.data\platlib\clang\native'
         Check  = 'libclang.dll'
+    },
+    @{
+        Name   = 'svpflow-src'
+        Id     = 'open-svpflow-0.1.6'
+        Url    = 'https://github.com/Z1xus/open-svpflow/archive/badc0de43f58be9468edc98631fef612edfbab27.zip'
+        Sha256 = '322dc61ecaa42b58cec456027edbcf31a660135bbfa4dde64b48b18707bbef59'
+        Root   = 'open-svpflow-badc0de43f58be9468edc98631fef612edfbab27'
+        Check  = 'Cargo.toml'
     }
 )
 
@@ -64,3 +73,33 @@ foreach ($p in $Packages) {
     Set-Content $stamp $p.Id
     Write-Host "$($p.Id): installed"
 }
+
+$Flow = Join-Path $Deps 'svpflow'
+$Stamp = Join-Path $Flow '.stamp'
+$Id = 'open-svpflow-0.1.6'
+if ((Test-Path $Stamp) -and ((Get-Content $Stamp -Raw).Trim() -eq $Id)) {
+    Write-Host "${Id}: already built"
+    return
+}
+Write-Host "${Id}: building"
+. (Join-Path $PSScriptRoot 'windows-env.ps1')
+$Source = Join-Path $Deps 'svpflow-src'
+$Target = Join-Path $Source 'target'
+Push-Location $Source
+try {
+    # cargo reports progress on stderr, which is not an error.
+    $ErrorActionPreference = 'Continue'
+    & cargo build --release --locked --target-dir $Target -p svpflow-capi -p svpflow1 -p svpflow2
+    $ErrorActionPreference = 'Stop'
+    if ($LASTEXITCODE -ne 0) { throw "${Id}: cargo failed with exit code $LASTEXITCODE" }
+} finally {
+    Pop-Location
+}
+New-Item -ItemType Directory -Force $Flow | Out-Null
+foreach ($dll in 'open_svpflow.dll', 'svpflow1_vs.dll', 'svpflow2_vs.dll') {
+    Copy-Item (Join-Path $Target "release\$dll") $Flow
+}
+Copy-Item (Join-Path $Source 'LICENSE') $Flow
+Remove-Item -Recurse -Force $Target
+Set-Content $Stamp $Id
+Write-Host "${Id}: built"

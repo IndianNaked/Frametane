@@ -104,7 +104,8 @@ Windows 10/11 x64, with:
 - a GPU driver with Vulkan
 
 FFmpeg and libclang are downloaded by a script, at pinned versions with
-checked hashes, into `.windows-deps`. In PowerShell:
+checked hashes, into `.windows-deps`; Open-SVPFlow, for the
+[motion blur](MOTION_BLUR.md), is built there from its source. In PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1  # once

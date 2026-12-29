@@ -9,6 +9,7 @@ pub mod frame_provider;
 pub mod import_worker;
 mod jobs;
 mod media_tree;
+pub mod motion_blur;
 mod project_lock;
 pub mod relink_job;
 pub mod repeats;

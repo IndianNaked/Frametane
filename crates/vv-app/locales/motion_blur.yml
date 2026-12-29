@@ -1,0 +1,221 @@
+_version: 2
+
+blur.title:
+  en: "Motion Blur"
+  it: "Motion Blur"
+
+blur.enabled:
+  en: "Enabled"
+  it: "Attivo"
+
+blur.remove:
+  en: "Remove"
+  it: "Rimuovi"
+
+blur.intensity:
+  en: "Intensity"
+  it: "Intensità"
+
+blur.interpolate:
+  en: "Interpolate"
+  it: "Interpola"
+
+blur.interpolate_hint:
+  en: "Makes the frames in between before blending them. Off, only the frames of the recording are blended."
+  it: "Crea i frame intermedi prima di fonderli. Se disattivato, fonde solo i frame della registrazione."
+
+blur.target_fps:
+  en: "Interpolated to"
+  it: "Interpola a"
+
+blur.keep:
+  en: "Keep sharp"
+  it: "Mantieni nitidi"
+
+blur.keep_nothing:
+  en: "Nothing"
+  it: "Niente"
+
+blur.keep_hud:
+  en: "HUD and crosshair"
+  it: "HUD e mirino"
+
+blur.keep_still:
+  en: "Still pixels"
+  it: "Pixel fermi"
+
+blur.hud_limit:
+  en: "Tolerance"
+  it: "Tolleranza"
+
+blur.still_edge:
+  en: "Edge"
+  it: "Bordo"
+
+blur.still_tolerance:
+  en: "Surroundings"
+  it: "Contorno"
+
+blur.advanced:
+  en: "Advanced"
+  it: "Avanzate"
+
+blur.weighting:
+  en: "Frame weights"
+  it: "Pesi dei frame"
+
+blur.weighting_equal:
+  en: "Equal"
+  it: "Uguali"
+
+blur.weighting_gaussian:
+  en: "Gaussian, latest"
+  it: "Gaussiana, ultimo"
+
+blur.weighting_gaussian_sym:
+  en: "Gaussian, middle"
+  it: "Gaussiana, centro"
+
+blur.weighting_pyramid:
+  en: "Pyramid"
+  it: "Piramide"
+
+blur.weighting_ascending:
+  en: "Ascending"
+  it: "Crescenti"
+
+blur.weighting_descending:
+  en: "Descending"
+  it: "Decrescenti"
+
+blur.weighting_vegas:
+  en: "Vegas"
+  it: "Vegas"
+
+blur.weighting_custom:
+  en: "Custom"
+  it: "Personalizzati"
+
+blur.custom_weights:
+  en: "Weights"
+  it: "Pesi"
+
+blur.custom_weights_hint:
+  en: "From the earliest frame of the exposure to the latest, such as 1, 2, 5"
+  it: "Dal primo frame dell'esposizione all'ultimo, per esempio 1, 2, 5"
+
+blur.gamma:
+  en: "Highlights"
+  it: "Alte luci"
+
+blur.search:
+  en: "Motion search"
+  it: "Ricerca moto"
+
+blur.search_medium:
+  en: "Medium (slowest)"
+  it: "Media (più lenta)"
+
+blur.search_fast:
+  en: "Fast"
+  it: "Veloce"
+
+blur.search_faster:
+  en: "Faster"
+  it: "Più veloce"
+
+blur.search_fastest:
+  en: "Fastest"
+  it: "Velocissima"
+
+blur.tuning:
+  en: "Footage"
+  it: "Filmato"
+
+blur.tuning_film:
+  en: "Gameplay and film"
+  it: "Gameplay e film"
+
+blur.tuning_weak:
+  en: "Fewer artifacts"
+  it: "Meno artefatti"
+
+blur.tuning_animation:
+  en: "Animation"
+  it: "Animazione"
+
+blur.algorithm:
+  en: "Interpolation"
+  it: "Interpolazione"
+
+blur.algorithm_sharp:
+  en: "Sharp"
+  it: "Nitida"
+
+blur.algorithm_standard:
+  en: "Standard"
+  it: "Standard"
+
+blur.algorithm_smooth:
+  en: "Smooth"
+  it: "Morbida"
+
+blur.half_analysis:
+  en: "Half-size search"
+  it: "Ricerca a metà"
+
+blur.half_analysis_hint:
+  en: "Searches the motion at half resolution: faster. The picture stays at full resolution."
+  it: "Cerca il moto a metà risoluzione: più veloce. L'immagine resta a risoluzione piena."
+
+blur.accelerated:
+  en: "Accelerated"
+  it: "Accelerato"
+
+blur.accelerated_hint:
+  en: "Off, the exact processing: slower, nearly the same picture."
+  it: "Se disattivato usa l'elaborazione esatta: più lenta, immagine quasi identica."
+
+blur.skip_repeats:
+  en: "Skip repeats"
+  it: "Salta ripetuti"
+
+blur.skip_repeats_hint:
+  en: "Ignores the repeated frames of a recording that dropped some, or has a variable frame rate."
+  it: "Ignora i frame ripetuti di una registrazione che ne ha persi, o con frequenza variabile."
+
+blur.detect_cuts:
+  en: "Stop at cuts"
+  it: "Fermati ai tagli"
+
+blur.detect_cuts_hint:
+  en: "Does not blend across the cuts found inside the clip."
+  it: "Non fonde attraverso i tagli trovati dentro la clip."
+
+blur.unavailable:
+  en: "Interpolation is not available: %{error}"
+  it: "Interpolazione non disponibile: %{error}"
+
+blur.preset_gameplay:
+  en: "Gameplay"
+  it: "Gameplay"
+
+blur.preset_natural:
+  en: "Natural (180°)"
+  it: "Naturale (180°)"
+
+blur.preset_montage:
+  en: "Montage (long)"
+  it: "Montage (lungo)"
+
+blur.preset_high_fps:
+  en: "High-FPS footage"
+  it: "Filmati ad alti FPS"
+
+blur.preset_quality:
+  en: "Best quality"
+  it: "Qualità massima"
+
+blur.on_cpu:
+  en: "Not running on the GPU: slower"
+  it: "Non gira sulla GPU: più lento"

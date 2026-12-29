@@ -3,12 +3,14 @@
 //! `export.rs`). The clip -> source frame mapping is a single one.
 
 use std::sync::Arc;
+use vv_core::MotionBlur;
 use vv_core::{
     Clip, ClipSource, FrameIdx, MediaId, Project, Rgba, Timeline, TitleParams, Transform,
 };
 use vv_media::FrameYuv420;
 
 use crate::export::ExportError;
+use crate::motion_blur::{BlurJob, blur_job, effective};
 
 /// A decoded frame, on the GPU when the export's decoders share the
 /// compositor's device.
@@ -42,8 +44,27 @@ pub trait FrameProvider {
             .map(VideoFrame::Cpu))
     }
 
+    /// The motion-blurred frame `job` describes, in place of the plain one of
+    /// `clip` at `timeline_frame`, which the default implementation gives.
+    fn blurred_frame(
+        &mut self,
+        project: &Project,
+        clip: &Clip,
+        timeline_frame: FrameIdx,
+        _job: BlurJob,
+    ) -> Result<Option<VideoFrame>, ExportError> {
+        self.video_frame_for(project, clip, timeline_frame)
+    }
+
+    /// The motion blur of the compound clip being composed: the clips in it
+    /// without their own take it.
+    fn inherited_blur(&self) -> Option<&MotionBlur> {
+        None
+    }
+
     /// The composed frame of `nested` (the nested timeline of a compound
-    /// clip) at `local_frame`, as a GPU texture. `None` from the default
+    /// clip) at `local_frame`, as a GPU texture, `blur` being the
+    /// `inherited_blur` inside it. `None` from the default
     /// implementation: whoever cannot compose on the GPU falls back on
     /// `frame_for`, i.e. on the frame composed and brought back to the CPU.
     /// Whoever implements it composes recursively with `track_layers_at`, passing itself.
@@ -52,6 +73,7 @@ pub trait FrameProvider {
         _project: &Project,
         _nested: &Timeline,
         _local_frame: FrameIdx,
+        _blur: Option<&MotionBlur>,
     ) -> Result<Option<vv_render::PooledTexture>, ExportError> {
         Ok(None)
     }
@@ -250,6 +272,7 @@ pub struct GpuCompounds<'a> {
     depth: u32,
     preview_divisor: u32,
     exclusion: Option<Arc<std::sync::Mutex<()>>>,
+    blur: Option<MotionBlur>,
 }
 
 impl<'a> GpuCompounds<'a> {
@@ -260,6 +283,7 @@ impl<'a> GpuCompounds<'a> {
             depth: 0,
             preview_divisor: 1,
             exclusion: None,
+            blur: None,
         }
     }
 
@@ -301,17 +325,34 @@ impl FrameProvider for GpuCompounds<'_> {
         self.inner.video_frame_for(project, clip, timeline_frame)
     }
 
+    fn blurred_frame(
+        &mut self,
+        project: &Project,
+        clip: &Clip,
+        timeline_frame: FrameIdx,
+        job: BlurJob,
+    ) -> Result<Option<VideoFrame>, ExportError> {
+        self.inner.blurred_frame(project, clip, timeline_frame, job)
+    }
+
+    fn inherited_blur(&self) -> Option<&MotionBlur> {
+        self.blur.as_ref()
+    }
+
     fn compound_texture(
         &mut self,
         project: &Project,
         nested: &Timeline,
         local_frame: FrameIdx,
+        blur: Option<&MotionBlur>,
     ) -> Result<Option<vv_render::PooledTexture>, ExportError> {
         if self.depth >= vv_core::MAX_COMPOUND_DEPTH {
             return Ok(None);
         }
         self.depth += 1;
+        let outer = std::mem::replace(&mut self.blur, blur.cloned());
         let layers = nested_layers(project, nested, local_frame, self);
+        self.blur = outer;
         self.depth -= 1;
         let Some(layers) = layers? else {
             return Ok(None);
@@ -467,14 +508,15 @@ pub fn stack_layers(
     stack.into_iter().flatten().collect()
 }
 
-/// The layer of `clip` at timeline frame `frame`, shared by preview
-/// and export. `Ok(None)`: media frame not available.
-pub fn clip_layer(
+/// The layer of `clip`, on the track `at`, at timeline frame `frame`, shared
+/// by preview and export. `Ok(None)`: media frame not available.
+fn clip_layer(
     project: &Project,
     clip: &Clip,
     frame: FrameIdx,
     timeline_size: (u32, u32),
     provider: &mut dyn FrameProvider,
+    at: Option<(&Timeline, usize)>,
 ) -> Result<Option<OwnedLayer>, ExportError> {
     let source_frame = clip.source_frame_at(frame);
     let mut transform = clip.effects.transform.value_at(source_frame);
@@ -486,7 +528,7 @@ pub fn clip_layer(
     transform.position[0] += push[0];
     transform.position[1] += push[1];
     let opacity = clip.fade_multiplier_at(frame) * clip.transition_opacity_at(frame);
-    let content = clip_content(project, clip, frame, provider)?;
+    let content = clip_content(project, clip, frame, provider, at)?;
     Ok(build_layer(
         project,
         clip,
@@ -506,15 +548,35 @@ fn clip_content(
     clip: &Clip,
     timeline_frame: FrameIdx,
     provider: &mut dyn FrameProvider,
+    at: Option<(&Timeline, usize)>,
 ) -> Result<ClipContent, ExportError> {
     if !matches!(clip.source, ClipSource::Media(_)) {
         return Ok(ClipContent::None);
     }
+    let blur = effective(clip, provider.inherited_blur()).cloned();
     if let Some(nested) = nested_timeline_of(project, clip)
-        && let Some(texture) =
-            provider.compound_texture(project, nested, clip.picture_frame_at(timeline_frame))?
+        && let Some(texture) = provider.compound_texture(
+            project,
+            nested,
+            clip.picture_frame_at(timeline_frame),
+            blur.as_ref(),
+        )?
     {
         return Ok(ClipContent::Texture(texture));
+    }
+    if let (Some(blur), Some((timeline, track))) = (&blur, at)
+        && let Some(job) = blur_job(
+            project,
+            timeline.fps,
+            &timeline.tracks[track],
+            clip,
+            timeline_frame,
+            Some(blur),
+        )
+    {
+        return Ok(provider
+            .blurred_frame(project, clip, timeline_frame, job)?
+            .map_or(ClipContent::None, ClipContent::Frame));
     }
     Ok(provider
         .video_frame_for(project, clip, timeline_frame)?
@@ -625,6 +687,7 @@ fn crossing_side_layer(
     provider: &mut dyn FrameProvider,
     extra_offset: [f32; 2],
     extra_opacity: f32,
+    at: (&Timeline, usize),
 ) -> Result<Option<OwnedLayer>, ExportError> {
     let source_frame = clip.source_frame_at(frame);
     let mut transform = clip.effects.transform.value_at(source_frame);
@@ -636,6 +699,7 @@ fn crossing_side_layer(
         clip,
         held_timeline_frame(project, clip, frame),
         provider,
+        Some(at),
     )?;
     Ok(build_layer(
         project,
@@ -659,6 +723,7 @@ fn crossing_layers(
     frame: FrameIdx,
     timeline_size: (u32, u32),
     provider: &mut dyn FrameProvider,
+    at: (&Timeline, usize),
 ) -> Result<Vec<OwnedLayer>, ExportError> {
     let progress = crossing.eased_progress_at(frame, left, right);
     if crossing.transition.kind == vv_core::TransitionKind::SmoothCut {
@@ -670,6 +735,7 @@ fn crossing_layers(
             progress,
             timeline_size,
             provider,
+            at,
         );
     }
     let frame_size = (timeline_size.0 as f32, timeline_size.1 as f32);
@@ -699,6 +765,7 @@ fn crossing_layers(
         provider,
         left_offset,
         left_opacity,
+        at,
     )?);
     layers.extend(crossing_side_layer(
         project,
@@ -708,6 +775,7 @@ fn crossing_layers(
         provider,
         right_offset,
         right_opacity,
+        at,
     )?);
     Ok(layers)
 }
@@ -723,10 +791,20 @@ fn smooth_cut_layers(
     progress: f32,
     timeline_size: (u32, u32),
     provider: &mut dyn FrameProvider,
+    at: (&Timeline, usize),
 ) -> Result<Vec<OwnedLayer>, ExportError> {
     let window = crossing.window(left, right);
     let side = |clip: &Clip, frame: FrameIdx, provider: &mut dyn FrameProvider| {
-        crossing_side_layer(project, clip, frame, timeline_size, provider, [0.0; 2], 1.0)
+        crossing_side_layer(
+            project,
+            clip,
+            frame,
+            timeline_size,
+            provider,
+            [0.0; 2],
+            1.0,
+            at,
+        )
     };
     let (Some(from), Some(mut to)) = (
         side(left, window.start, provider)?,
@@ -779,11 +857,15 @@ pub fn track_layers_at(
             frame,
             timeline_size,
             provider,
+            (timeline, track_index),
         );
     }
-    Ok(clip_layer(project, clip, frame, timeline_size, provider)?
-        .into_iter()
-        .collect())
+    let at = Some((timeline, track_index));
+    Ok(
+        clip_layer(project, clip, frame, timeline_size, provider, at)?
+            .into_iter()
+            .collect(),
+    )
 }
 
 #[cfg(test)]

@@ -9,6 +9,7 @@ extern crate rust_i18n;
 rust_i18n::i18n!("locales", fallback = "en");
 
 mod app_menu;
+mod blur_ahead;
 mod color_window;
 mod compressor_panel;
 mod disk_caches;
@@ -34,6 +35,7 @@ mod media_pool_ui;
 mod menu_list;
 mod mix_buffers;
 mod mixer_panel;
+mod motion_blur_panel;
 mod new_timeline_dialog;
 mod paste_attributes;
 mod paste_image;
@@ -323,6 +325,14 @@ struct VenturiApp {
     last_viewer_frame_kind: Option<ViewerFrameKind>,
     /// The frame in the viewer has a keyframe standing in for a media.
     viewer_keyframe: bool,
+    /// Motion blur of the timeline preview, once a clip has any.
+    blur_ahead: Option<blur_ahead::BlurAhead>,
+    /// `render_ahead` was given a project without the blurred clips.
+    blurred_hidden: bool,
+    /// The blurred frame at the playhead is missing since then.
+    blur_missing_since: Option<std::time::Instant>,
+    /// Playback stopped by itself, waiting for blurred frames.
+    blur_hold: bool,
     /// egui-wgpu device/queue, shared with the compositor: a texture from
     /// another device cannot be registered in egui. `None` in the tests.
     egui_render_state: Option<eframe::egui_wgpu::RenderState>,
@@ -553,6 +563,10 @@ impl Default for VenturiApp {
             viewer_scale: 1.0,
             last_viewer_frame_kind: None,
             viewer_keyframe: false,
+            blur_ahead: None,
+            blurred_hidden: false,
+            blur_missing_since: None,
+            blur_hold: false,
             egui_render_state: None,
             zero_copy: None,
             scope_target: None,
@@ -847,6 +861,7 @@ impl VenturiApp {
         for render_ahead in self.viewer_render_aheads() {
             render_ahead.set_preview_divisor(divisor);
         }
+        self.apply_blur_source();
     }
 
     /// The timeline buffer and the preview one, if they exist.
@@ -920,14 +935,19 @@ impl VenturiApp {
             if let Some(render_ahead) = &self.render_ahead {
                 render_ahead.jump_to(playhead);
             }
+            if let Some(blur) = &self.blur_ahead {
+                blur.jump_to(playhead);
+            }
         }
         self.last_synced_playhead = playhead;
     }
 
     fn is_timeline_playing(&self) -> bool {
-        self.timeline_audio
-            .as_ref()
-            .is_some_and(TimelineAudio::is_playing)
+        self.blur_hold
+            || self
+                .timeline_audio
+                .as_ref()
+                .is_some_and(TimelineAudio::is_playing)
     }
 
     fn timeline_audio(&mut self) -> &mut TimelineAudio {
@@ -1156,6 +1176,7 @@ impl VenturiApp {
             return;
         };
         if self.is_timeline_playing() {
+            self.blur_hold = false;
             self.timeline_audio().pause();
             // The space bar always pauses at 1x: a later "a"
             // restarts at normal speed.
@@ -1191,6 +1212,9 @@ impl VenturiApp {
         }
         let timeline = &self.session.project.timelines[timeline_id];
         let (fps, end) = (timeline.fps.as_f64(), timeline.total_frames());
+        if self.hold_for_blur(timeline_id, fps, end) {
+            return;
+        }
         let mut frame = self.timeline_audio().position_frame(fps);
         if frame >= end {
             frame = end;
@@ -1286,6 +1310,12 @@ impl VenturiApp {
             .collect();
         let mut ranges = Vec::new();
         for (media_id, clip) in clips {
+            if let Some(ready) = self.blurred_ranges_of(timeline, clip) {
+                if !keyframes {
+                    ranges.extend(ready);
+                }
+                continue;
+            }
             if !cached.contains_key(&media_id) {
                 let nested = self
                     .session
@@ -1306,6 +1336,36 @@ impl VenturiApp {
             ranges.extend(map_source_ranges_to_timeline(clip, &cached[&media_id]));
         }
         ranges
+    }
+
+    /// Intervals of `clip` ready with its motion blur, `None` if it has none
+    /// to show.
+    fn blurred_ranges_of(
+        &self,
+        timeline: &vv_core::Timeline,
+        clip: &vv_core::Clip,
+    ) -> Option<Vec<(FrameIdx, FrameIdx)>> {
+        clip.effects.active_motion_blur()?;
+        let blur = self.blur_ahead.as_ref().filter(|b| b.error().is_none())?;
+        let track = timeline.tracks.iter().find(|t| t.clip(clip.id).is_some())?;
+        let job = vv_session::motion_blur::blur_job(
+            &self.session.project,
+            timeline.fps,
+            track,
+            clip,
+            clip.timeline_start,
+            None,
+        )?;
+        let shift = clip.timeline_start - clip.source_offset;
+        let clipped = blur
+            .ready_ranges(&job.stream)
+            .into_iter()
+            .filter_map(|(start, end)| {
+                let start = (start + shift).max(clip.timeline_start);
+                let end = (end + shift).min(clip.timeline_end() - 1);
+                (start <= end).then_some((start, end))
+            });
+        Some(clipped.collect())
     }
 
     /// Timeline intervals of the Media clips served by the proxy (the whole
@@ -1726,8 +1786,8 @@ impl VenturiApp {
         self.timeline_state.clipboard = clipboard;
         self.active_clip = None;
         self.media_pool_state.invalidate_offline();
-        if let Some(render_ahead) = &self.render_ahead {
-            render_ahead.update_project(&self.session.project, timeline_id);
+        if self.render_ahead.is_some() {
+            self.send_project_to_previews(timeline_id);
             self.render_ahead_generation = self.session.history.generation();
         }
     }
@@ -1753,6 +1813,9 @@ impl VenturiApp {
         for render_ahead in self.viewer_render_aheads() {
             render_ahead.set_paused(self.preview_paused_for_export);
         }
+        if let Some(blur) = &self.blur_ahead {
+            blur.set_paused(self.preview_paused_for_export);
+        }
     }
 
     /// Sends `render_ahead` a copy of the project only when the history has
@@ -1761,14 +1824,18 @@ impl VenturiApp {
         let Some(timeline_id) = self.timeline_id else {
             return;
         };
+        if self.render_ahead.is_none() {
+            return;
+        }
+        let generation = self.session.history.generation();
+        if generation != self.render_ahead_generation {
+            self.render_ahead_generation = generation;
+            self.send_project_to_previews(timeline_id);
+        }
+        self.sync_blur_ahead(timeline_id);
         let Some(render_ahead) = &self.render_ahead else {
             return;
         };
-        let generation = self.session.history.generation();
-        if generation != self.render_ahead_generation {
-            render_ahead.update_project(&self.session.project, timeline_id);
-            self.render_ahead_generation = generation;
-        }
         // At speeds >1x the playhead advances faster in real time: more margin
         // ahead is needed, and it must still fit the budget (see the docs of
         // `effective_window_secs`).
@@ -1784,6 +1851,169 @@ impl VenturiApp {
         render_ahead.set_lookahead_secs(ahead_secs);
         render_ahead.set_behind_secs(behind_secs);
         render_ahead.set_target(self.timeline_state.playhead);
+    }
+
+    /// `render_ahead` and the motion blur each get what they show.
+    fn send_project_to_previews(&mut self, timeline_id: TimelineId) {
+        let project = &self.session.project;
+        let blurred = vv_session::motion_blur::is_used(project, timeline_id);
+        match &self.blur_ahead {
+            Some(blur) => blur.update_project(project, timeline_id),
+            None if blurred => {
+                let budget = self.blur_budget_bytes();
+                self.blur_ahead = Some(blur_ahead::BlurAhead::spawn(project, timeline_id, budget));
+                self.apply_blur_source();
+            }
+            None => {}
+        }
+        self.blurred_hidden = blurred;
+        if let Some(render_ahead) = &self.render_ahead {
+            render_ahead.set_cache_budget_bytes(self.plain_budget_bytes());
+            if blurred {
+                render_ahead.update_project(&blur_ahead::without_blurred(project), timeline_id);
+            } else {
+                render_ahead.update_project(project, timeline_id);
+            }
+        }
+    }
+
+    /// Of the setting, the share of the blurred frames: they mostly replace
+    /// the plain ones.
+    fn blur_budget_bytes(&self) -> usize {
+        self.settings.cache_budget_bytes / 4 * 3
+    }
+
+    fn plain_budget_bytes(&self) -> usize {
+        match self.blurred_hidden {
+            true => self.settings.cache_budget_bytes / 4,
+            false => self.settings.cache_budget_bytes,
+        }
+    }
+
+    /// The resolution set by hand only: the automatic one follows the size of
+    /// the viewer, and the blur would no longer be that of the export.
+    fn blur_divisor(&self) -> u32 {
+        match self.settings.preview_resolution {
+            settings::PreviewResolution::Auto => 1,
+            set => set.divisor(1.0),
+        }
+    }
+
+    pub(crate) fn apply_blur_source(&self) {
+        if let Some(blur) = &self.blur_ahead {
+            blur.set_source(self.settings.proxy(), self.blur_divisor());
+        }
+    }
+
+    fn sync_blur_ahead(&mut self, timeline_id: TimelineId) {
+        let Some(blur) = &self.blur_ahead else {
+            return;
+        };
+        let fps = self.session.project.timelines[timeline_id].fps.as_f64();
+        let frames = |secs: f64| (secs * fps).ceil() as FrameIdx;
+        blur.set_target(
+            self.timeline_state.playhead,
+            (
+                frames(self.settings.lookahead_secs * self.playback_speed),
+                frames(self.settings.behind_secs),
+            ),
+            self.is_timeline_playing(),
+            self.playback_frame_stride(),
+            self.blur_budget_bytes(),
+        );
+        // Without its frames the clips are shown as they are, and said so.
+        if self.blurred_hidden && blur.error().is_some() {
+            self.blurred_hidden = false;
+            if let Some(render_ahead) = &self.render_ahead {
+                render_ahead.set_cache_budget_bytes(self.plain_budget_bytes());
+                render_ahead.update_project(&self.session.project, timeline_id);
+            }
+        }
+    }
+
+    fn note_missing_blur(&mut self) {
+        let missing = self.blur_ahead.as_mut().is_some_and(|b| b.take_missing());
+        self.blur_missing_since = missing.then(|| {
+            self.blur_missing_since
+                .unwrap_or_else(std::time::Instant::now)
+        });
+    }
+
+    /// Playback the motion blur cannot follow waits for it, sound included,
+    /// and goes on by itself. Whether it is waiting.
+    fn hold_for_blur(&mut self, timeline_id: TimelineId, fps: f64, end: FrameIdx) -> bool {
+        const LATE: std::time::Duration = std::time::Duration::from_millis(80);
+        const READY_SECS: f64 = 0.75;
+        let Some(blur) = &self.blur_ahead else {
+            self.blur_hold = false;
+            return false;
+        };
+        let playhead = self.timeline_state.playhead;
+        if self.blur_hold {
+            let count = ((READY_SECS * self.playback_speed * fps) as FrameIdx)
+                .min(end - playhead)
+                .max(1);
+            if !blur.is_ready(&self.session.project, timeline_id, playhead, count) {
+                return true;
+            }
+            self.blur_hold = false;
+            self.blur_missing_since = None;
+            self.timeline_audio().seek_frame(playhead, fps);
+            self.timeline_audio().play();
+            return false;
+        }
+        // A recording cannot wait.
+        if self.take.is_some() || self.blur_missing_since.is_none_or(|t| t.elapsed() < LATE) {
+            return false;
+        }
+        self.timeline_audio().pause();
+        self.blur_hold = true;
+        true
+    }
+
+    fn paint_viewer_badges(&self, painter: &egui::Painter, frame: egui::Rect) {
+        let mut badges = Vec::new();
+        if self.viewer_keyframe {
+            badges.push((
+                t!("viewer.keyframes_badge").into_owned(),
+                theme::ACCENT_FILL,
+            ));
+        }
+        if self.browsing.is_none()
+            && self.blurred_at_playhead()
+            && let Some(blur) = &self.blur_ahead
+        {
+            // Not for the few frames a scrub takes anyway.
+            let late = self
+                .blur_missing_since
+                .is_some_and(|t| t.elapsed() > std::time::Duration::from_millis(120));
+            if let Some(error) = blur.error() {
+                let text = t!("viewer.blur_failed_badge", error = error);
+                badges.push((text.into_owned(), theme::ERROR));
+            } else if self.blur_hold || late {
+                badges.push((
+                    t!("viewer.blur_preparing_badge").into_owned(),
+                    theme::ACCENT_FILL,
+                ));
+            } else if self.blur_divisor() > 1 || self.settings.proxy().is_some() {
+                badges.push((
+                    t!("viewer.blur_draft_badge").into_owned(),
+                    theme::ACCENT_FILL,
+                ));
+            }
+        }
+        for (row, (text, color)) in badges.into_iter().enumerate() {
+            paint_viewer_badge(painter, frame, row, text, color);
+        }
+    }
+
+    fn blurred_at_playhead(&self) -> bool {
+        self.timeline_id.is_some_and(|id| {
+            let timeline = &self.session.project.timelines[id];
+            let project = &self.session.project;
+            !vv_session::motion_blur::jobs_at(project, timeline, self.timeline_state.playhead)
+                .is_empty()
+        })
     }
 
     fn sync_root_timeline_media(&mut self) {
@@ -1810,7 +2040,7 @@ impl VenturiApp {
         // cache until the next reconcile.
         let cached_per_sec = fps / self.playback_frame_stride() as f64;
         let affordable =
-            self.settings.cache_budget_bytes as f64 * 0.85 / (frame_bytes as f64 * cached_per_sec);
+            self.plain_budget_bytes() as f64 * 0.85 / (frame_bytes as f64 * cached_per_sec);
         let wanted_total = wanted_ahead + self.settings.behind_secs;
         if wanted_total <= affordable {
             return (wanted_ahead, self.settings.behind_secs);
@@ -2215,11 +2445,19 @@ impl VenturiApp {
         let still_filling = self
             .render_ahead
             .as_ref()
-            .is_some_and(|r| !r.is_caught_up() || r.is_standing_in());
+            .is_some_and(|r| !r.is_caught_up() || r.is_standing_in())
+            || self.blur_ahead.as_ref().is_some_and(|b| b.is_filling());
         let preview_divisor = self.preview_divisor();
         let render_ahead = self.render_ahead.as_mut()?;
         // Left over by another composition: the caller reads it for this one.
         render_ahead.take_served_keyframe();
+        if let Some(blur) = &mut self.blur_ahead {
+            blur.take_missing();
+        }
+        let mut frames = blur_ahead::Blurred {
+            plain: render_ahead,
+            blur: self.blur_ahead.as_mut(),
+        };
         let playhead = self.timeline_state.playhead;
         let clips = timeline.active_video_clips_at(playhead);
         let mut groups = Vec::with_capacity(clips.len());
@@ -2239,7 +2477,7 @@ impl VenturiApp {
                 }
                 _ => 1,
             };
-            let mut provider = frame_provider::GpuCompounds::new(render_ahead, &self.compositor)
+            let mut provider = frame_provider::GpuCompounds::new(&mut frames, &self.compositor)
                 .with_preview_divisor(preview_divisor);
             let track_layers = frame_provider::track_layers_at(
                 &self.session.project,
@@ -2259,7 +2497,7 @@ impl VenturiApp {
                     eprintln!(
                         "[viewer] MISSING-LAYER playhead={playhead} track={track_index} media={media_id:?} source_frame={source_frame} caught_up={} cached_ranges={:?}",
                         !still_filling,
-                        render_ahead.cached_ranges_for(media_id),
+                        frames.plain.cached_ranges_for(media_id),
                     );
                 }
                 if still_filling {
@@ -2268,7 +2506,7 @@ impl VenturiApp {
             }
             groups.push((clip.effects.matte, track_layers));
         }
-        let mut provider = frame_provider::GpuCompounds::new(render_ahead, &self.compositor)
+        let mut provider = frame_provider::GpuCompounds::new(&mut frames, &self.compositor)
             .with_preview_divisor(preview_divisor);
         Some(frame_provider::stack_layers(
             groups,
@@ -2602,12 +2840,15 @@ impl VenturiApp {
             for render_ahead in self.render_aheads() {
                 render_ahead.reopen_decoders();
             }
+            if let Some(blur) = &self.blur_ahead {
+                blur.reopen_decoders();
+            }
         }
         // The timeline one is then scaled on every sync (`effective_window_secs`).
         for render_ahead in self.render_aheads() {
             render_ahead.set_lookahead_secs(self.settings.lookahead_secs);
             render_ahead.set_behind_secs(self.settings.behind_secs);
-            render_ahead.set_cache_budget_bytes(self.settings.cache_budget_bytes);
+            render_ahead.set_cache_budget_bytes(self.plain_budget_bytes());
         }
         self.persist_settings();
     }
@@ -2814,9 +3055,7 @@ impl VenturiApp {
                         egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
                         egui::Color32::WHITE,
                     );
-                    if self.viewer_keyframe {
-                        paint_keyframes_badge(ui.painter(), rect);
-                    }
+                    self.paint_viewer_badges(ui.painter(), rect);
                 } else if self.last_viewer_frame_kind == Some(ViewerFrameKind::Offline) {
                     ui.painter().text(
                         screen.center(),
@@ -4342,19 +4581,22 @@ fn fix_iso_key(raw_input: &mut egui::RawInput, iso_key_down: &mut bool) {
     }
 }
 
-/// In the top left corner of the frame: a keyframe stands in for a media the
-/// decoder cannot keep up with.
-fn paint_keyframes_badge(painter: &egui::Painter, frame: egui::Rect) {
-    let galley = painter.layout_no_wrap(
-        t!("viewer.keyframes_badge").into_owned(),
-        egui::FontId::proportional(11.0),
-        egui::Color32::WHITE,
-    );
+/// In the top left corner of the frame, `row` badges down.
+fn paint_viewer_badge(
+    painter: &egui::Painter,
+    frame: egui::Rect,
+    row: usize,
+    text: String,
+    color: egui::Color32,
+) {
+    let galley =
+        painter.layout_no_wrap(text, egui::FontId::proportional(11.0), egui::Color32::WHITE);
+    let size = galley.size() + egui::vec2(10.0, 4.0);
     let badge = egui::Rect::from_min_size(
-        frame.left_top() + egui::vec2(8.0, 8.0),
-        galley.size() + egui::vec2(10.0, 4.0),
+        frame.left_top() + egui::vec2(8.0, 8.0 + row as f32 * (size.y + 4.0)),
+        size,
     );
-    painter.rect_filled(badge, 3.0, theme::ACCENT_FILL);
+    painter.rect_filled(badge, 3.0, color);
     painter.galley(
         badge.min + egui::vec2(5.0, 2.0),
         galley,
@@ -4783,7 +5025,9 @@ impl VenturiApp {
                     let proxy_ranges = self.proxy_timeline_ranges();
                     // The buffer advances on another thread: without a repaint the
                     // "buffered" strip would not update.
-                    if self.render_ahead.as_ref().is_some_and(|r| r.is_filling()) {
+                    if self.render_ahead.as_ref().is_some_and(|r| r.is_filling())
+                        || self.blur_ahead.as_ref().is_some_and(|b| b.is_filling())
+                    {
                         ui.ctx().request_repaint();
                     }
                     // Audio peaks already in memory (loaded from the cache file
@@ -5121,6 +5365,7 @@ impl VenturiApp {
                     .render_ahead
                     .as_mut()
                     .is_some_and(|r| r.take_served_keyframe());
+                self.note_missing_blur();
                 // No layers: the frame already shown stays, and its badge.
                 if layers.is_some() {
                     self.viewer_keyframe = served_keyframe;
@@ -5178,9 +5423,7 @@ impl VenturiApp {
                             egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
                             egui::Color32::WHITE,
                         );
-                        if self.viewer_keyframe {
-                            paint_keyframes_badge(ui.painter(), rect.intersect(area));
-                        }
+                        self.paint_viewer_badges(ui.painter(), rect.intersect(area));
                         self.viewer_geometry = Some((area, tex_size));
                         // Under the fullscreen overlay, that one sets the scale.
                         if !self.viewer_fullscreen {

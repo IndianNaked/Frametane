@@ -18,6 +18,8 @@ pub enum HwDevice {
     /// `None`: the driver's first device; else the GPU whose name contains
     /// the string (FFmpeg matches it against `deviceName`).
     Vulkan(Option<String>),
+    /// The fastest on Windows for frames needed in system memory.
+    D3d11,
     /// The compositor's own device: its frames can stay on the GPU (see
     /// `Decoder::set_keep_on_gpu`).
     VulkanShared(SharedVulkanDevice),
@@ -28,6 +30,7 @@ impl HwDevice {
         match self {
             Self::VideoToolbox => ffi::AVHWDeviceType::AV_HWDEVICE_TYPE_VIDEOTOOLBOX,
             Self::Cuda => ffi::AVHWDeviceType::AV_HWDEVICE_TYPE_CUDA,
+            Self::D3d11 => ffi::AVHWDeviceType::AV_HWDEVICE_TYPE_D3D11VA,
             Self::Vulkan(_) | Self::VulkanShared(_) => ffi::AVHWDeviceType::AV_HWDEVICE_TYPE_VULKAN,
         }
     }
@@ -378,12 +381,29 @@ pub(crate) fn is_hw_frame(frame: &ffmpeg::frame::Video) -> bool {
 
 /// `frame` in system memory. VideoToolbox maps it (unified memory, no copy
 /// beyond the one `pack_plane` does anyway); CUDA cannot, and on Vulkan
-/// mapping measured slower than a transfer.
+/// mapping measured slower than a transfer. `into`, the frame of an earlier
+/// call, is written over: on Windows new memory costs more than the copy.
 pub(crate) fn download(
     frame: &ffmpeg::frame::Video,
+    into: Option<ffmpeg::frame::Video>,
     spent: &mut Duration,
 ) -> Result<ffmpeg::frame::Video, crate::MediaError> {
     let start = Instant::now();
+    if let Some(mut sw) =
+        into.filter(|sw| (sw.width(), sw.height()) == (frame.width(), frame.height()))
+    {
+        // SAFETY: two valid frames, `sw` with buffers of its own.
+        let ret = unsafe {
+            let (dst, src) = (sw.as_mut_ptr(), frame.as_ptr());
+            (*dst).colorspace = (*src).colorspace;
+            (*dst).color_range = (*src).color_range;
+            ffi::av_hwframe_transfer_data(dst, src, 0)
+        };
+        if ret >= 0 {
+            *spent += start.elapsed();
+            return Ok(sw);
+        }
+    }
     let mut sw = ffmpeg::frame::Video::empty();
     // SAFETY: `sw` is blank, as both calls want it; on failure they leave
     // it blank.

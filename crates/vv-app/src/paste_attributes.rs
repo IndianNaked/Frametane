@@ -22,6 +22,7 @@ pub(crate) enum Attribute {
     CropSoftness,
     Flip,
     Filters,
+    MotionBlur,
     Masks,
     Transitions,
     Volume,
@@ -77,7 +78,7 @@ impl Section {
 }
 
 impl Attribute {
-    pub(crate) const ALL: [Attribute; 16] = [
+    pub(crate) const ALL: [Attribute; 17] = [
         Attribute::Zoom,
         Attribute::Position,
         Attribute::Rotation,
@@ -89,6 +90,7 @@ impl Attribute {
         Attribute::Matte,
         Attribute::Opacity,
         Attribute::Filters,
+        Attribute::MotionBlur,
         Attribute::Masks,
         Attribute::Transitions,
         Attribute::Volume,
@@ -105,7 +107,7 @@ impl Attribute {
             | Attribute::Flip => Section::Transform,
             Attribute::Crop | Attribute::CropSoftness => Section::Crop,
             Attribute::BlendMode | Attribute::Matte | Attribute::Opacity => Section::Blending,
-            Attribute::Filters => Section::Filters,
+            Attribute::Filters | Attribute::MotionBlur => Section::Filters,
             Attribute::Masks => Section::Masks,
             Attribute::Transitions => Section::Transitions,
             Attribute::Volume => Section::Audio,
@@ -128,6 +130,7 @@ impl Attribute {
             Attribute::CropSoftness => t!("props.softness"),
             Attribute::Flip => t!("props.flip"),
             Attribute::Filters => t!("props.filters"),
+            Attribute::MotionBlur => t!("blur.title"),
             Attribute::Masks => t!("props.masks"),
             Attribute::Transitions => t!("props.transition"),
             Attribute::Volume => t!("props.volume"),
@@ -580,6 +583,9 @@ fn merge(
                 } else {
                     attributes.effects.filters = filters.collect();
                 }
+            }
+            Attribute::MotionBlur => {
+                attributes.effects.motion_blur = source.effects.motion_blur.clone();
             }
             Attribute::Masks => {
                 attributes.effects.masks = source.effects.masks.clone();

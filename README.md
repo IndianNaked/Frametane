@@ -68,6 +68,8 @@ the part that has to be perfect.
   with custom curves.
 - **Titles, solid colours, filters, transitions.** Applied straight from the
   timeline, no node graph to wire up.
+- **Motion blur.** Per clip, made from the motion in the footage and played
+  live in the preview: see [docs/MOTION_BLUR.md](docs/MOTION_BLUR.md) (Windows).
 - **Color correction.** Shadows, midtones, highlights and offset wheels,
   auto balance and GPU scopes (waveform, RGB parade, vectorscope,
   histogram), composed in 16-bit float.

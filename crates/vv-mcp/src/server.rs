@@ -129,7 +129,7 @@ impl VenturiServer {
     }
 
     #[tool(
-        description = "One clip with its effects: those set only (a fresh clip has none), parameters by name (transform: scale_x/y, position_x/y, rotation, anchor_x/y, crop_left/top/right/bottom, crop_softness, opacity 0-100, flip; gain_db; color; title; filters; masks; transitions; blend_mode; matte). A parameter without keyframes is its value (a number; the title's text a string, a color an {r, g, b, a} object); an animated one is `{default, keyframes: [[frame, value, interpolation], ...]}`."
+        description = "One clip with its effects: those set only (a fresh clip has none), parameters by name (transform: scale_x/y, position_x/y, rotation, anchor_x/y, crop_left/top/right/bottom, crop_softness, opacity 0-100, flip; gain_db; color; title; filters; masks; transitions; blend_mode; matte; motion_blur). A parameter without keyframes is its value (a number; the title's text a string, a color an {r, g, b, a} object); an animated one is `{default, keyframes: [[frame, value, interpolation], ...]}`."
     )]
     async fn get_clip(&self, Parameters(args): Parameters<ClipArgs>) -> ToolReturn {
         self.call(ToolCall::GetClip(args)).await
@@ -229,7 +229,7 @@ impl VenturiServer {
     }
 
     #[tool(
-        description = "Sets static values on clips: opacity, position, scale, rotation, gain, fades, enabled state, fill of solid color clips, track matte. Parameters with keyframes keep following them (reported as warnings)."
+        description = "Sets static values on clips: opacity, position, scale, rotation, gain, fades, enabled state, fill of solid color clips, track matte, motion blur. Parameters with keyframes keep following them (reported as warnings)."
     )]
     async fn set_clip_properties(
         &self,

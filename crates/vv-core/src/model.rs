@@ -1704,6 +1704,9 @@ pub struct EffectStack {
     /// Set: the clip is a track matte for the layer below.
     #[serde(default)]
     pub matte: Option<MatteMode>,
+    /// Applied to the clip's own frames, before anything else here.
+    #[serde(default)]
+    pub motion_blur: Option<crate::motion_blur::MotionBlur>,
 }
 
 /// `EffectStack` as saved, older files included.
@@ -1726,6 +1729,8 @@ struct StoredEffectStack {
     masks: Vec<crate::mask::ClipMask>,
     #[serde(default)]
     matte: Option<MatteMode>,
+    #[serde(default)]
+    motion_blur: Option<crate::motion_blur::MotionBlur>,
 }
 
 impl From<StoredEffectStack> for EffectStack {
@@ -1748,6 +1753,7 @@ impl From<StoredEffectStack> for EffectStack {
             blend_mode: stored.blend_mode,
             masks: stored.masks,
             matte: stored.matte,
+            motion_blur: stored.motion_blur,
         }
     }
 }
@@ -1765,11 +1771,17 @@ impl Default for EffectStack {
             blend_mode: BlendMode::default(),
             masks: Vec::new(),
             matte: None,
+            motion_blur: None,
         }
     }
 }
 
 impl EffectStack {
+    /// The motion blur, if on.
+    pub fn active_motion_blur(&self) -> Option<&crate::motion_blur::MotionBlur> {
+        self.motion_blur.as_ref().filter(|b| b.enabled)
+    }
+
     /// See `Keyframed::drop_before`, on every animatable parameter.
     pub fn drop_keyframes_before(&mut self, start: FrameIdx) {
         self.for_each_f32_track(|k| k.drop_before(start));
@@ -1880,6 +1892,7 @@ impl EffectStack {
             && self.color.is_none()
             && self.blend_mode == BlendMode::Normal
             && self.matte.is_none()
+            && self.motion_blur.is_none()
     }
 }
 

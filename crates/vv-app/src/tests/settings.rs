@@ -250,6 +250,10 @@ fn effect_presets_are_saved_and_a_broken_one_is_dropped_alone() {
             vv_core::AudioEffectKind::Limiter(vv_core::Limiter::DEFAULT),
         )],
     }];
+    settings.motion_blur_presets = vec![Preset {
+        name: "Mine".into(),
+        params: vv_core::BlurPreset::Montage.settings(),
+    }];
     settings.default_master_chain = Some("Voice".into());
     settings.kinetic_scroll = false;
     settings.input_device = Some("USB Microphone".into());

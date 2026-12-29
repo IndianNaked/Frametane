@@ -167,6 +167,7 @@ pub fn device_label(device: &HwDevice) -> String {
         HwDevice::Cuda => "NVDEC".into(),
         HwDevice::Vulkan(Some(gpu)) => format!("Vulkan, {gpu}"),
         HwDevice::Vulkan(None) => "Vulkan".into(),
+        HwDevice::D3d11 => "Direct3D 11".into(),
         HwDevice::VulkanShared(_) => "Vulkan, zero-copy".into(),
     }
 }

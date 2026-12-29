@@ -93,6 +93,15 @@ toolbar.color:
 viewer.keyframes_badge:
   en: KEYFRAMES
   it: KEYFRAME
+viewer.blur_preparing_badge:
+  en: PREPARING MOTION BLUR
+  it: PREPARAZIONE MOTION BLUR
+viewer.blur_draft_badge:
+  en: DRAFT MOTION BLUR
+  it: MOTION BLUR IN BOZZA
+viewer.blur_failed_badge:
+  en: "WITHOUT MOTION BLUR · %{error}"
+  it: "SENZA MOTION BLUR · %{error}"
 viewer.zoom_hint:
   en: "Player zoom · mouse wheel on the player zooms, middle button drags"
   it: "Zoom del player · la rotella sul player fa zoom, il tasto centrale trascina"

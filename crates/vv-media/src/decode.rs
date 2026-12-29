@@ -175,6 +175,9 @@ pub struct Decoder {
     /// copied: a still stretch of a screen capture costs one frame however
     /// many CFR slots it spans.
     held: Option<DecodedFrame>,
+    /// The last frame downloaded, and planes given back: see `recycle`.
+    downloaded: Option<ffmpeg::frame::Video>,
+    spare: Vec<Vec<u8>>,
     hw: Option<crate::hw::HwState>,
     keep_on_gpu: bool,
     _hw_lease: Option<crate::hw::Lease>,
@@ -267,6 +270,8 @@ impl Decoder {
             synthetic_idx: 0,
             emit_idx: None,
             held: None,
+            downloaded: None,
+            spare: Vec::new(),
             hw,
             keep_on_gpu: false,
             _hw_lease: lease,
@@ -312,6 +317,22 @@ impl Decoder {
     /// The device decoding now; `None` on the CPU.
     pub fn hw_device(&self) -> Option<&crate::hw::HwDevice> {
         self.hw.as_ref().map(|hw| &hw.device)
+    }
+
+    /// Gives the memory of `frame`, if no one else holds it, to the frames to
+    /// come: on Windows new memory costs more than filling it.
+    pub fn recycle(&mut self, frame: Arc<FrameYuv420>) {
+        const MOST: usize = 12;
+        if let Some(frame) = Arc::into_inner(frame)
+            && self.spare.len() < MOST
+        {
+            self.spare.push(frame.y);
+            match frame.chroma {
+                Chroma::Interleaved(uv) => self.spare.push(uv),
+                Chroma::Planar { u, v } => self.spare.extend([u, v]),
+            }
+            self.spare.extend(frame.alpha);
+        }
     }
 
     /// Time spent so far bringing HW frames to system memory.
@@ -796,13 +817,26 @@ impl Decoder {
         &mut self,
         decoded: &mut ffmpeg::frame::Video,
     ) -> Result<Arc<FrameYuv420>, crate::MediaError> {
-        let mut downloaded;
-        let decoded = if crate::hw::is_hw_frame(decoded) {
-            downloaded = crate::hw::download(decoded, &mut self.transfer_time)?;
-            &mut downloaded
-        } else {
-            decoded
-        };
+        if !crate::hw::is_hw_frame(decoded) {
+            return self.convert_software(decoded);
+        }
+        let mut downloaded =
+            crate::hw::download(decoded, self.downloaded.take(), &mut self.transfer_time)?;
+        let frame = self.convert_software(&mut downloaded);
+        // A frame mapped is the decoder's own memory.
+        // SAFETY: a plain field of a valid frame.
+        if unsafe { (*decoded.as_ptr()).format }
+            != ffmpeg::ffi::AVPixelFormat::AV_PIX_FMT_VIDEOTOOLBOX as i32
+        {
+            self.downloaded = Some(downloaded);
+        }
+        frame
+    }
+
+    fn convert_software(
+        &mut self,
+        decoded: &mut ffmpeg::frame::Video,
+    ) -> Result<Arc<FrameYuv420>, crate::MediaError> {
         let matrix = guess_matrix(decoded.color_space(), decoded.height());
         let format = decoded.format();
         // An RGB frame always declares itself `JPEG`, but that is the range of
@@ -813,8 +847,14 @@ impl Decoder {
             && (decoded.color_range() == color::Range::JPEG
                 || without_deprecated_range(format) != format);
         decoded.set_format(without_deprecated_range(format));
-        let frame =
-            yuv420_from_decoded(&mut self.scaler, decoded, matrix, full_range, self.max_size)?;
+        let frame = yuv420_from_decoded(
+            &mut self.scaler,
+            &mut self.spare,
+            decoded,
+            matrix,
+            full_range,
+            self.max_size,
+        )?;
         Ok(Arc::new(frame))
     }
 }
@@ -912,6 +952,7 @@ fn scaler_for<'a>(
 
 fn yuv420_from_decoded(
     scaler: &mut Option<Scaler>,
+    spare: &mut Vec<Vec<u8>>,
     decoded: &ffmpeg::frame::Video,
     matrix: ColorMatrix,
     full_range: bool,
@@ -935,16 +976,21 @@ fn yuv420_from_decoded(
 
     let interleaved = scaled.format() == Pixel::NV12;
     // Rows may carry padding (decoder or sws): each plane is recompacted.
-    let pack_plane = |index: usize| -> Vec<u8> {
+    let mut pack_plane = |index: usize| -> Vec<u8> {
         let samples = if interleaved && index == 1 { 2 } else { 1 };
         let w = scaled.plane_width(index) as usize * samples;
         let h = scaled.plane_height(index) as usize;
         let stride = scaled.stride(index);
         let plane = scaled.data(index);
+        let mut out = match spare.iter().position(|old| old.capacity() == w * h) {
+            Some(at) => spare.swap_remove(at),
+            None => Vec::with_capacity(w * h),
+        };
+        out.clear();
         if stride == w {
-            return plane[..w * h].to_vec();
+            out.extend_from_slice(&plane[..w * h]);
+            return out;
         }
-        let mut out = Vec::with_capacity(w * h);
         for row in 0..h {
             let start = row * stride;
             out.extend_from_slice(&plane[start..start + w]);

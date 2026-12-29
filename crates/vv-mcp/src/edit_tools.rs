@@ -579,6 +579,25 @@ pub(crate) fn set_clip_properties(
                     Box::new(vv_core::set_clip_matte(timeline, track, id, matte.mode())),
                 );
             }
+            if let Some(intensity) = args.motion_blur {
+                let own = &s.project.timelines[timeline]
+                    .clip(track, id)
+                    .expect("found above")
+                    .effects
+                    .motion_blur;
+                let blur = (intensity > 0.0).then(|| {
+                    vv_core::MotionBlur {
+                        enabled: true,
+                        intensity,
+                        ..own.clone().unwrap_or_default()
+                    }
+                    .sanitized()
+                });
+                do_command(
+                    s,
+                    Box::new(vv_core::set_clip_motion_blur(timeline, track, id, blur)),
+                );
+            }
         }
         if let Some(disabled) = args.disabled {
             do_command(

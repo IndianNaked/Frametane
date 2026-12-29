@@ -666,6 +666,7 @@ pub struct Settings {
     /// Saved by the user, in the order they were first saved.
     pub compressor_presets: Vec<Preset<vv_core::MultibandCompressor>>,
     pub eq_presets: Vec<Preset<vv_core::Equalizer>>,
+    pub motion_blur_presets: Vec<Preset<vv_core::MotionBlur>>,
     /// Whole effect chains of a mixer strip.
     pub chain_presets: Vec<Preset<Vec<vv_core::AudioEffect>>>,
     /// Of `chain_presets`, by name: the master chain of every new timeline.
@@ -758,6 +759,7 @@ impl Default for Settings {
             panels: PanelLayout::default(),
             compressor_presets: Vec::new(),
             eq_presets: Vec::new(),
+            motion_blur_presets: Vec::new(),
             chain_presets: Vec::new(),
             default_master_chain: None,
             vst3_plugins: None,
@@ -852,6 +854,8 @@ struct SettingsFile {
     compressor_presets: Vec<serde_json::Value>,
     #[serde(default)]
     eq_presets: Vec<serde_json::Value>,
+    #[serde(default)]
+    motion_blur_presets: Vec<serde_json::Value>,
     #[serde(default)]
     chain_presets: Vec<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1065,6 +1069,7 @@ impl Settings {
         settings.recording_dir = file.recording_dir;
         settings.compressor_presets = readable_entries(file.compressor_presets);
         settings.eq_presets = readable_entries(file.eq_presets);
+        settings.motion_blur_presets = readable_entries(file.motion_blur_presets);
         settings.chain_presets = readable_entries(file.chain_presets);
         settings.default_master_chain = file
             .default_master_chain
@@ -1198,6 +1203,7 @@ impl Settings {
             },
             compressor_presets: entry_values(&self.compressor_presets),
             eq_presets: entry_values(&self.eq_presets),
+            motion_blur_presets: entry_values(&self.motion_blur_presets),
             chain_presets: entry_values(&self.chain_presets),
             default_master_chain: self.default_master_chain.clone(),
             vst3_plugins: entry_values(self.vst3_plugins.as_deref().unwrap_or_default()),

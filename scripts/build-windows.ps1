@@ -39,6 +39,8 @@ Copy-Item (Join-Path $Root "target\$Profile\vv-app.exe") $Exe
 Copy-Item (Join-Path $env:FFMPEG_DIR 'bin\*.dll') $Dist
 Copy-Item (Join-Path $Root 'LICENSE') (Join-Path $Dist 'LICENSE.txt')
 Copy-Item (Join-Path $env:FFMPEG_DIR 'LICENSE') (Join-Path $Dist 'LICENSE-FFmpeg.txt')
+Copy-Item (Join-Path $env:VENTURI_SVPFLOW_DIR '*.dll') $Dist
+Copy-Item (Join-Path $env:VENTURI_SVPFLOW_DIR 'LICENSE') (Join-Path $Dist 'LICENSE-Open-SVPFlow.txt')
 
 # The C++ runtime beside the executable: a clean Windows does not have it.
 $VsWhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'

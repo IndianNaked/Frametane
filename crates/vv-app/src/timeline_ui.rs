@@ -4160,6 +4160,10 @@ fn paint_clip_overlay(
         paint_disabled_badge(painter, label_pos);
         label_pos.x += DISABLED_BADGE_SIZE + 4.0;
     }
+    if let Some(blur) = &visual.clip.effects.motion_blur {
+        paint_motion_blur_badge(painter, label_pos, blur.enabled);
+        label_pos.x += DISABLED_BADGE_SIZE + 4.0;
+    }
     let warning_badge = visual.warning.is_some().then(|| {
         let rect = paint_warning_badge(painter, label_pos);
         label_pos.x += DISABLED_BADGE_SIZE + 4.0;
@@ -6293,6 +6297,28 @@ fn paint_disabled_badge(painter: &egui::Painter, top_left: egui::Pos2) {
         [inner.left_bottom(), inner.right_top()],
         egui::Stroke::new(1.5, egui::Color32::WHITE),
     );
+}
+
+/// A dot with its trail, in front of the name; gray if turned off.
+fn paint_motion_blur_badge(painter: &egui::Painter, top_left: egui::Pos2, enabled: bool) {
+    let rect = egui::Rect::from_min_size(
+        top_left + egui::vec2(0.0, 1.0),
+        egui::vec2(DISABLED_BADGE_SIZE, DISABLED_BADGE_SIZE),
+    );
+    let fill = if enabled {
+        crate::theme::ACCENT_FILL
+    } else {
+        egui::Color32::from_gray(110)
+    };
+    painter.rect_filled(rect, 2.0, fill);
+    let dot = rect.center() + egui::vec2(2.5, 0.0);
+    painter.circle_filled(dot, 2.0, egui::Color32::WHITE);
+    for (dy, length) in [(-2.5, 4.5), (0.0, 6.5), (2.5, 4.5)] {
+        painter.line_segment(
+            [dot + egui::vec2(-length, dy), dot + egui::vec2(-1.0, dy)],
+            egui::Stroke::new(1.0, egui::Color32::WHITE),
+        );
+    }
 }
 
 fn paint_warning_badge(painter: &egui::Painter, top_left: egui::Pos2) -> egui::Rect {

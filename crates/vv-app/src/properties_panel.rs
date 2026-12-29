@@ -158,8 +158,18 @@ fn paint_tab_icon(
 /// Section title with a chevron that folds it. With `resettable`, the
 /// context menu resets the whole section. Returns (open, reset).
 pub(crate) fn section_header(ui: &mut egui::Ui, title: &str, resettable: bool) -> (bool, bool) {
+    section_header_or(ui, title, resettable, true)
+}
+
+/// `section_header`, `open_first` until it is clicked.
+pub(crate) fn section_header_or(
+    ui: &mut egui::Ui,
+    title: &str,
+    resettable: bool,
+    open_first: bool,
+) -> (bool, bool) {
     let id = egui::Id::new(("properties_section", title));
-    let mut open = ui.data_mut(|d| *d.get_persisted_mut_or(id, true));
+    let mut open = ui.data_mut(|d| *d.get_persisted_mut_or(id, open_first));
     let (rect, response) =
         ui.allocate_exact_size(egui::vec2(ui.available_width(), 22.0), egui::Sense::click());
     if response.clicked() {
@@ -1979,6 +1989,36 @@ impl VenturiApp {
         })
     }
 
+    fn motion_blur_section(
+        &mut self,
+        ui: &mut egui::Ui,
+        primary: &PanelTarget,
+        targets: &[PanelTarget],
+    ) -> Vec<BoxedCommand> {
+        let notice = match vv_session::motion_blur::availability() {
+            Some(Err(error)) => Some(t!("blur.unavailable", error = error).into_owned()),
+            _ if self.blur_ahead.as_ref().is_some_and(|b| b.is_on_cpu()) => {
+                Some(t!("blur.on_cpu").into_owned())
+            }
+            _ => None,
+        };
+        let project = &self.session.project;
+        let before = self.settings.motion_blur_presets.clone();
+        let commands = crate::motion_blur_panel::section(
+            ui,
+            project,
+            self.timeline_id.map(|id| &project.timelines[id]),
+            primary,
+            targets,
+            &mut self.settings.motion_blur_presets,
+            notice,
+        );
+        if self.settings.motion_blur_presets != before {
+            self.persist_settings();
+        }
+        commands
+    }
+
     pub(crate) fn apply_effect_changes(
         &mut self,
         mut commands: Vec<BoxedCommand>,
@@ -3014,6 +3054,8 @@ impl VenturiApp {
                                                     pending_effects.extend(move_filter_commands(tl, targets, dropped, before));
                                                 }
                                             }
+
+                                            pending_effects.extend(self.motion_blur_section(ui, &primary, targets));
 
                                             if let Some(clip) = self.timeline_id.and_then(|tid| {
                                                 self.session.project.timelines[tid].clip(primary.track_index, primary.clip_id)

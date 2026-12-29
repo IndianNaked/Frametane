@@ -399,6 +399,7 @@ venturi/
     vv-render/   # wgpu compositor, wgsl shaders, text
     vv-audio/    # mixer, resample, time-stretch, cpal output
     vv-vad/      # voice activity detection (Silero VAD on tract)
+    vv-svpflow/  # Open-SVPFlow bindings, loaded at runtime (see docs/MOTION_BLUR.md)
     vv-plugin/   # VST3 host: scan, load, realtime process, native editors (unsafe COM)
     vv-plugin-fixture/ # gain VST3 used by the host tests (not published)
     vv-session/  # UI-free application core: export, import/relink workers

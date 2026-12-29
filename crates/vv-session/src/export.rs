@@ -19,10 +19,14 @@ use crate::frame_provider::{
     FrameProvider, GpuCompounds, OwnedLayer, VideoFrame, media_source_frame, stack_layers,
     track_layers_at,
 };
+use crate::motion_blur::{BlurError, BlurJob, BlurPool, BlurSource, StreamKey};
 use vv_render::video_interop::FrameImporter;
 
 pub(crate) const PROJECT_CHANNELS: u16 = 2;
 const RENDER_AHEAD_FRAMES: usize = 8;
+/// A motion blur stream not used for this many others is closed: the clips
+/// after a cut often come back to it.
+const BLUR_IDLE_REQUESTS: u64 = 300;
 /// Mixed audio chunks (a few seconds each) ready ahead of the encoder.
 const AUDIO_AHEAD_CHUNKS: usize = 2;
 
@@ -505,6 +509,16 @@ struct StreamingFrameProvider {
     /// HW frames downloaded since the last `take_transfer_time`.
     transfer_time: std::time::Duration,
     importer: Option<FrameImporter>,
+    blur: Option<BlurState>,
+    /// As `hw`, none on the compositor's device.
+    blur_hw: Vec<vv_media::HwDevice>,
+}
+
+/// The motion blur of an export, once a clip needs it.
+struct BlurState {
+    pool: BlurPool,
+    /// The jobs made for the timeline frame in progress, to count the lanes.
+    made: Vec<StreamKey>,
 }
 
 impl StreamingFrameProvider {
@@ -514,6 +528,10 @@ impl StreamingFrameProvider {
     fn sweep(&mut self) {
         let touched = std::mem::take(&mut self.touched);
         self.active.retain(|id, _| touched.contains(id));
+        if let Some(blur) = &mut self.blur {
+            blur.made.clear();
+            blur.pool.close_idle(BLUR_IDLE_REQUESTS);
+        }
     }
 
     fn take_transfer_time(&mut self) -> std::time::Duration {
@@ -532,6 +550,44 @@ impl FrameProvider for StreamingFrameProvider {
             Some(VideoFrame::Cpu(frame)) => Ok(Some(frame)),
             Some(VideoFrame::Gpu(_)) => Err(ExportError::failed("frame left on the GPU")),
             None => Ok(None),
+        }
+    }
+
+    fn blurred_frame(
+        &mut self,
+        project: &Project,
+        _clip: &Clip,
+        _timeline_frame: FrameIdx,
+        job: BlurJob,
+    ) -> Result<Option<VideoFrame>, ExportError> {
+        let item = project
+            .media_pool
+            .get(job.stream.media)
+            .ok_or(ExportError::MediaNotFound)?;
+        let source = BlurSource {
+            path: item.path.clone(),
+            hw: self.blur_hw.clone(),
+            hw_priority: vv_media::HwPriority::Normal,
+            max_size: None,
+        };
+        let blur = self.blur.get_or_insert_with(|| BlurState {
+            pool: BlurPool::new(Arc::default()),
+            made: Vec::new(),
+        });
+        let lane = blur.made.iter().filter(|key| **key == job.stream).count();
+        let frame = blur
+            .pool
+            .frame(&job, &source, item.meta.duration_frames, lane, 1, job.last);
+        blur.made.push(job.stream);
+        for device in blur.pool.decoders() {
+            if !self.used.contains(&device) {
+                self.used.push(device);
+            }
+        }
+        match frame {
+            Ok(frame) => Ok(Some(VideoFrame::Cpu(frame))),
+            Err(BlurError::Cancelled) => Err(ExportError::Cancelled),
+            Err(BlurError::Failed(e)) => Err(ExportError::failed(format!("motion blur: {e}"))),
         }
     }
 
@@ -744,6 +800,7 @@ pub fn export_timeline(
             let mut provider = StreamingFrameProvider {
                 hw,
                 importer,
+                blur_hw: settings.hw_decode.clone(),
                 ..Default::default()
             };
             for frame in decode_range {

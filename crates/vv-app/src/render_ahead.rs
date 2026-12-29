@@ -1845,7 +1845,7 @@ fn keyframes_help(item: &vv_core::MediaItem, proxy: Option<ProxyQuality>) -> boo
 
 /// The file to decode for `item`, and whether it is its all-intra proxy: the
 /// proxy when on and already made, the source otherwise.
-fn decode_path(
+pub(crate) fn decode_path(
     item: &vv_core::MediaItem,
     proxy: Option<ProxyQuality>,
 ) -> (std::path::PathBuf, bool) {

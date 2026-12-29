@@ -15,6 +15,7 @@ vv-core = { path = "../vv-core" }
 vv-media = { path = "../vv-media" }
 vv-plugin = { path = "../vv-plugin" }
 vv-render = { path = "../vv-render" }
+vv-svpflow = { path = "../vv-svpflow" }
 vv-transcribe = { path = "../vv-transcribe" }
 vv-vad = { path = "../vv-vad" }
 serde = { version = "1.0.229", features = ["derive"] }

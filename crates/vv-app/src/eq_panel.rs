@@ -137,7 +137,14 @@ pub(crate) fn show(
 ) -> Option<AudioEffectKind> {
     let mut params = params.clone();
     let builtin = builtin_presets();
-    let mut changed = preset_bar(ui, "eq_preset", &mut params, &builtin, state, presets);
+    let mut changed = preset_bar(
+        ui,
+        "eq_preset",
+        &mut params,
+        &builtin,
+        &mut state.preset_name,
+        presets,
+    );
     ui.add_space(6.0);
     changed |= graph(ui, &mut params, state);
     ui.weak(t!("mixer.eq_graph_hint"));

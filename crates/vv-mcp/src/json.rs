@@ -283,6 +283,9 @@ fn effect_names(clip: &Clip) -> Vec<&'static str> {
     if effects.matte.is_some() {
         names.push("matte");
     }
+    if effects.active_motion_blur().is_some() {
+        names.push("motion_blur");
+    }
     names
 }
 

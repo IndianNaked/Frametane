@@ -765,6 +765,7 @@ fn a_title_layer_shows_the_text_of_its_frame() {
             frame,
             (4, 4),
             &mut NoMediaProvider,
+            None,
         )
         .unwrap()
         .unwrap();
@@ -781,9 +782,16 @@ fn a_title_layer_shows_the_text_of_its_frame() {
         "First".into(),
         vv_core::Interpolation::Hold,
     );
-    let first = clip_layer(&Project::default(), &two, 5, (4, 4), &mut NoMediaProvider)
-        .unwrap()
-        .unwrap();
+    let first = clip_layer(
+        &Project::default(),
+        &two,
+        5,
+        (4, 4),
+        &mut NoMediaProvider,
+        None,
+    )
+    .unwrap()
+    .unwrap();
     assert!(matches!(first.content, OwnedContent::Text(t) if t.display_text() == "First"));
 }
 

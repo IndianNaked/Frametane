@@ -19,7 +19,7 @@ pub struct McpRequest {
 }
 
 enum Message {
-    Request(McpRequest),
+    Request(Box<McpRequest>),
     Wake,
 }
 
@@ -49,11 +49,11 @@ impl McpHandle {
     ) -> oneshot::Receiver<ToolResult> {
         let (reply, result) = oneshot::channel();
         if let Err(mpsc::SendError(Message::Request(request))) =
-            self.tx.send(Message::Request(McpRequest {
+            self.tx.send(Message::Request(Box::new(McpRequest {
                 call,
                 reply,
                 progress,
-            }))
+            })))
         {
             let _ = request
                 .reply
@@ -78,7 +78,7 @@ pub struct McpInbox {
 impl McpInbox {
     pub fn try_recv(&self) -> Option<McpRequest> {
         self.rx.try_iter().find_map(|message| match message {
-            Message::Request(request) => Some(request),
+            Message::Request(request) => Some(*request),
             Message::Wake => None,
         })
     }
@@ -87,7 +87,7 @@ impl McpInbox {
     /// wake-up.
     pub fn recv_timeout(&self, timeout: Duration) -> Result<Option<McpRequest>, Disconnected> {
         match self.rx.recv_timeout(timeout) {
-            Ok(Message::Request(request)) => Ok(Some(request)),
+            Ok(Message::Request(request)) => Ok(Some(*request)),
             Ok(Message::Wake) | Err(mpsc::RecvTimeoutError::Timeout) => Ok(None),
             Err(mpsc::RecvTimeoutError::Disconnected) => Err(Disconnected),
         }

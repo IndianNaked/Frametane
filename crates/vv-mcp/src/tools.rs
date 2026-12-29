@@ -380,6 +380,11 @@ pub struct SetClipPropertiesArgs {
     /// the letters). "none" makes them ordinary clips again.
     #[serde(default)]
     pub matte: Option<MatteArg>,
+    /// Motion blur of moving video clips, by its exposure in timeline frames:
+    /// 0.5 is a 180° shutter, 1 a 360° one, up to 4. 0 removes it. The other
+    /// settings of a clip that has it already are kept.
+    #[serde(default)]
+    pub motion_blur: Option<f32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]

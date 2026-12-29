@@ -69,6 +69,7 @@ pub enum CommandLabel {
     Masks,
     BlendMode,
     Matte,
+    MotionBlur,
     Transition,
     MakeCompoundClip,
     MoveKeyframes,
@@ -2096,6 +2097,23 @@ pub fn set_clip_matte(
         CommandLabel::Matte,
         value,
         |c| &mut c.effects.matte,
+    )
+}
+
+/// Sets or removes (`None`) the motion blur of the clip.
+pub fn set_clip_motion_blur(
+    timeline: TimelineId,
+    track_index: usize,
+    clip_id: ClipId,
+    value: Option<crate::motion_blur::MotionBlur>,
+) -> SetClipValue<Option<crate::motion_blur::MotionBlur>> {
+    SetClipValue::new(
+        timeline,
+        track_index,
+        clip_id,
+        CommandLabel::MotionBlur,
+        value,
+        |c| &mut c.effects.motion_blur,
     )
 }
 

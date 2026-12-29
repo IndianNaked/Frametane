@@ -212,6 +212,10 @@ history.blend_mode:
   en: "Blend mode"
   it: "Metodo di fusione"
 
+history.motion_blur:
+  en: "Motion blur"
+  it: "Motion blur"
+
 history.matte:
   en: "Track matte"
   it: "Mascherino"

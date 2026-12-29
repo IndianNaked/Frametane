@@ -362,6 +362,7 @@ fn set_clip_properties_checks_ranges_and_applies_everything() {
         fade_out: None,
         fill_color: Some([0.0, 0.0, 1.0, 1.0]),
         matte: Some(MatteArg::Luma),
+        motion_blur: Some(0.5),
     };
     assert_eq!(
         error(
@@ -395,6 +396,7 @@ fn set_clip_properties_checks_ranges_and_applies_everything() {
     assert_eq!(detail["fade_in"], 10);
     assert_eq!(detail["effects"]["color"]["b"], 1.0);
     assert_eq!(detail["effects"]["matte"], "Luma");
+    assert_eq!(detail["effects"]["motion_blur"]["intensity"], 0.5);
     assert_eq!(
         detail["effects"]["transform"],
         json!({"position_x": 10.0, "position_y": -5.0, "opacity": 33.3}),

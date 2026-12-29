@@ -1,0 +1,10 @@
+[package]
+name = "vv-svpflow"
+version.workspace = true
+edition.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+libloading = "0.9"

@@ -7,6 +7,7 @@ pub mod id_map;
 mod legacy_slotmap;
 pub mod mask;
 pub mod model;
+pub mod motion_blur;
 pub mod otio;
 pub mod persistence;
 pub mod pool;
@@ -23,12 +24,13 @@ pub use command::{
     SetProcessingPrecision, SetTrackFlag, SlipClip, SpeedFit, SplitClip, TrackFlag, TrimClip,
     TrimEdge, UnlinkClip, UpsertKeyframe, compound_clip_commands, cut_overlaps, insert_overwriting,
     make_room_for_ranges, plan_compound_clip, reset_clip_gain, set_clip_blend_mode,
-    set_clip_filters, set_clip_flip, set_clip_gain, set_clip_masks, set_clip_matte, set_clip_title,
-    set_clip_transform_param, set_clip_transition,
+    set_clip_filters, set_clip_flip, set_clip_gain, set_clip_masks, set_clip_matte,
+    set_clip_motion_blur, set_clip_title, set_clip_transform_param, set_clip_transition,
 };
 pub use grade::*;
 pub use mask::*;
 pub use model::*;
+pub use motion_blur::*;
 pub use otio::{
     MeasureTitle, OtioError, OtioImport, OtioWarning, TitleMetrics, export_otio, import_otio,
     media_url_count, project_from_otio,

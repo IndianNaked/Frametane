@@ -818,6 +818,7 @@ impl VenturiApp {
             audio.pause();
             audio.invalidate();
         }
+        self.blur_hold = false;
         self.reset_playback_speed_to_normal();
         if let Some(fps) = self
             .timeline_id
@@ -830,9 +831,7 @@ impl VenturiApp {
         // notice.
         if let Some(timeline_id) = self.timeline_id {
             self.spawn_render_ahead_if_needed(timeline_id);
-            if let Some(render_ahead) = &self.render_ahead {
-                render_ahead.update_project(&self.session.project, timeline_id);
-            }
+            self.send_project_to_previews(timeline_id);
         }
         self.render_ahead_generation = self.session.history.generation();
         let media_ids: Vec<MediaId> = self.session.project.media_pool.keys().collect();
@@ -1135,6 +1134,7 @@ impl VenturiApp {
         for render_ahead in self.render_aheads() {
             render_ahead.set_proxy(proxy);
         }
+        self.apply_blur_source();
         if self.proxy_worker.as_ref().map(|w| w.quality()) != proxy {
             self.proxy_worker = None;
         }

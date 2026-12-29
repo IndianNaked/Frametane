@@ -10,6 +10,7 @@ $env:FFMPEG_DIR = Join-Path $VenturiDeps 'ffmpeg'
 # are reproducible, without changing rustup's default.
 $env:RUSTUP_TOOLCHAIN = '1.100.1-x86_64-pc-windows-msvc'
 $env:LIBCLANG_PATH = Join-Path $VenturiDeps 'libclang'
+$env:VENTURI_SVPFLOW_DIR = Join-Path $VenturiDeps 'svpflow'
 # The FFmpeg DLLs for `cargo run` and `cargo test`, and ffmpeg.exe for the
 # tests that generate clips; ahead of any other FFmpeg installed.
 $VenturiBin = Join-Path $env:FFMPEG_DIR 'bin'

@@ -4,6 +4,7 @@ members = [
     "crates/vv-core",
     "crates/vv-media",
     "crates/vv-render",
+    "crates/vv-svpflow",
     "crates/vv-audio",
     "crates/vv-plugin",
     "crates/vv-plugin-fixture",
