@@ -674,7 +674,7 @@ fn a_headless_transcript_of_a_real_clip() {
     let wav = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap()
-        .join(".cache/venturi/bench-audio/a-2026-09-24_09-22-47.wav");
+        .join(".cache/frametane/bench-audio/a-2026-09-24_09-22-47.wav");
     let language = language("it").unwrap();
     let engine = engine();
     // Fresh hashes per run: caches left by an earlier run would skip the

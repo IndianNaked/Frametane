@@ -150,7 +150,7 @@ impl Default for MotionBlur {
     }
 }
 
-/// The settings Venturi comes with.
+/// The settings Frametane comes with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BlurPreset {
     /// Half a frame of exposure: a 180° shutter.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Wrapper to run commands inside Venturi's test container
+# Wrapper to run commands inside Frametane's test container
 # (see README.md in this directory). It mounts the repo from its real path
 # (always the current local state, the image does not contain the source)
 # and two named volumes for cargo's cache/target, so later builds
@@ -15,12 +15,12 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 REPO_ROOT="$(pwd)"
 
-podman volume create venturi-cargo-registry >/dev/null 2>&1 || true
-podman volume create venturi-target >/dev/null 2>&1 || true
+podman volume create frametane-cargo-registry >/dev/null 2>&1 || true
+podman volume create frametane-target >/dev/null 2>&1 || true
 
 exec podman run --rm -it \
     -v "$REPO_ROOT:/workspace:Z" \
-    -v venturi-cargo-registry:/root/.cargo/registry \
-    -v venturi-target:/cargo-target \
-    venturi-test \
+    -v frametane-cargo-registry:/root/.cargo/registry \
+    -v frametane-target:/cargo-target \
+    frametane-test \
     "$@"

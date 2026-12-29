@@ -5,10 +5,10 @@ use super::webgpu::{default_dir, library_in};
 #[test]
 fn installs_and_cargo_builds_find_the_libraries() {
     for (exe, dir) in [
-        ("/usr/bin/venturi", "/usr/bin/../lib/venturi"),
-        ("/t/release/vv-app", "/t/release/../lib/venturi"),
-        ("/t/release/examples/e", "/t/release/../lib/venturi"),
-        ("/t/debug/deps/test-1", "/t/debug/../lib/venturi"),
+        ("/usr/bin/frametane", "/usr/bin/../lib/frametane"),
+        ("/t/release/vv-app", "/t/release/../lib/frametane"),
+        ("/t/release/examples/e", "/t/release/../lib/frametane"),
+        ("/t/debug/deps/test-1", "/t/debug/../lib/frametane"),
     ] {
         assert_eq!(default_dir(Path::new(exe)), Path::new(dir), "{exe}");
     }

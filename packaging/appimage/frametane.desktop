@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Frametane
+Comment=Video editor
+Exec=vv-app %f
+Icon=frametane
+Terminal=false
+Categories=AudioVideo;Video;AudioVideoEditing;
+MimeType=application/x-frametane-project;

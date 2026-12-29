@@ -15,6 +15,7 @@ pub enum ToolCall {
     ImportMedia(ImportMediaArgs),
     ImportOtio(ImportOtioArgs),
     CreateTimeline(CreateTimelineArgs),
+    SetTimelineFormat(SetTimelineFormatArgs),
     AddTrack(AddTrackArgs),
     SetTrack(SetTrackArgs),
     InsertClip(InsertClipArgs),
@@ -64,6 +65,7 @@ impl ToolCall {
             ToolCall::ImportMedia(_) => "import_media",
             ToolCall::ImportOtio(_) => "import_otio",
             ToolCall::CreateTimeline(_) => "create_timeline",
+            ToolCall::SetTimelineFormat(_) => "set_timeline_format",
             ToolCall::AddTrack(_) => "add_track",
             ToolCall::SetTrack(_) => "set_track",
             ToolCall::InsertClip(_) => "insert_clip",
@@ -735,6 +737,18 @@ pub struct CreateTimelineArgs {
     pub resolution: Option<[u32; 2]>,
 }
 
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct SetTimelineFormatArgs {
+    pub timeline_id: String,
+    /// Frames per second as `[numerator, denominator]`, 1 to 1000. Default
+    /// the timeline's.
+    #[serde(default)]
+    pub fps: Option<[i32; 2]>,
+    /// `[width, height]` in pixels, even. Default the timeline's.
+    #[serde(default)]
+    pub resolution: Option<[u32; 2]>,
+}
+
 /// What a tool returns: JSON for the agent, plus an image for the visual
 /// tools.
 #[derive(Debug, Clone, PartialEq)]
@@ -831,7 +845,7 @@ pub struct TranscribeArgs {
     #[serde(default)]
     pub end: Option<i64>,
     /// ISO 639-1 code of the language spoken, default the one picked in
-    /// Venturi's settings. One not installed yet is downloaded (1.2 GB).
+    /// Frametane's settings. One not installed yet is downloaded (1.2 GB).
     /// Ignored by the Parakeet engine, which detects the language itself.
     #[serde(default)]
     pub language: Option<String>,
@@ -864,7 +878,7 @@ pub struct FindSilencesArgs {
     pub clip_ids: Option<Vec<String>>,
     /// ISO 639-1 code of the language spoken, as `transcribe` was called
     /// with: the words of the transcript it cached are never cut. Default
-    /// the one picked in Venturi's settings. Ignored by the Parakeet
+    /// the one picked in Frametane's settings. Ignored by the Parakeet
     /// engine, which detects the language itself.
     #[serde(default)]
     pub language: Option<String>,
@@ -910,7 +924,7 @@ pub struct CutWordsArgs {
     pub track: Option<String>,
     /// ISO 639-1 code of the language spoken, as `transcribe` was called
     /// with: the transcript it cached is the one cut. Default the one
-    /// picked in Venturi's settings. Ignored by the Parakeet engine, which
+    /// picked in Frametane's settings. Ignored by the Parakeet engine, which
     /// detects the language itself.
     #[serde(default)]
     pub language: Option<String>,
@@ -943,6 +957,14 @@ pub struct ExportArgs {
     /// Output size as a percentage of the timeline resolution, default 100.
     #[serde(default)]
     pub scale_percent: Option<u32>,
+    /// `[width, height]` of the output, even, instead of `scale_percent`;
+    /// another aspect ratio gets black bars.
+    #[serde(default)]
+    pub resolution: Option<[u32; 2]>,
+    /// Frames per second of the output as `[numerator, denominator]`.
+    /// Default the timeline's. Duration and sound do not change.
+    #[serde(default)]
+    pub fps: Option<[i32; 2]>,
     /// Include the audio. Default true.
     #[serde(default = "yes")]
     pub audio: bool,

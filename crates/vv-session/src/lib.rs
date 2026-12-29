@@ -11,6 +11,7 @@ mod jobs;
 mod media_tree;
 pub mod motion_blur;
 mod project_lock;
+pub mod recovery;
 pub mod relink_job;
 pub mod repeats;
 mod session;
@@ -24,5 +25,5 @@ pub mod worker;
 
 pub use jobs::{JobId, OtioMerged, RelinkEnd, SessionEvent, Waker, file_label};
 pub use media_tree::MediaTree;
-pub use project_lock::ProjectLock;
+pub use project_lock::{ProjectLock, RenameError, rename_project};
 pub use session::{ChangeMark, PendingSave, Session, complete_legacy_media};

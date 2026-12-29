@@ -1,6 +1,7 @@
 //! Properties panel: Video/Audio/Transcript tabs, parameter rows with keyframes,
 //! title editor.
 
+use crate::icons::{Icon, icon_button};
 use std::borrow::Cow;
 
 use super::*;
@@ -463,31 +464,35 @@ pub(crate) fn title_editor(
         subsection_title(ui, &t!("props.placement"));
         let row = param_row(ui, &t!("props.anchor"), None, |ui| {
             let mut changed = false;
-            for (anchor, text, hint) in [
-                (HAnchor::Left, "⇤", t!("props.anchor_left")),
-                (HAnchor::Center, "↔", t!("props.anchor_center")),
-                (HAnchor::Right, "⇥", t!("props.anchor_right")),
+            for (anchor, icon, hint) in [
+                (HAnchor::Left, Icon::AlignLeft, t!("props.anchor_left")),
+                (
+                    HAnchor::Center,
+                    Icon::AlignCenter,
+                    t!("props.anchor_center"),
+                ),
+                (HAnchor::Right, Icon::AlignRight, t!("props.anchor_right")),
             ] {
-                if ui
-                    .selectable_label(title.anchor.0 == anchor, text)
-                    .on_hover_text(hint)
-                    .clicked()
-                {
+                if icon_button(ui, icon, title.anchor.0 == anchor, hint).clicked() {
                     title.anchor.0 = anchor;
                     changed = true;
                 }
             }
             ui.separator();
-            for (anchor, text, hint) in [
-                (VAnchor::Top, "⤒", t!("props.anchor_top")),
-                (VAnchor::Middle, "↕", t!("props.anchor_center")),
-                (VAnchor::Bottom, "⤓", t!("props.anchor_bottom")),
+            for (anchor, icon, hint) in [
+                (VAnchor::Top, Icon::AlignTop, t!("props.anchor_top")),
+                (
+                    VAnchor::Middle,
+                    Icon::AlignMiddle,
+                    t!("props.anchor_center"),
+                ),
+                (
+                    VAnchor::Bottom,
+                    Icon::AlignBottom,
+                    t!("props.anchor_bottom"),
+                ),
             ] {
-                if ui
-                    .selectable_label(title.anchor.1 == anchor, text)
-                    .on_hover_text(hint)
-                    .clicked()
-                {
+                if icon_button(ui, icon, title.anchor.1 == anchor, hint).clicked() {
                     title.anchor.1 = anchor;
                     changed = true;
                 }
@@ -611,7 +616,7 @@ pub(crate) fn key_color_field(
     } else {
         t!("key.eyedropper")
     };
-    crate::icon_toggle(ui, picking, crate::ToolbarIcon::Eyedropper).on_hover_text(hint);
+    crate::icon_toggle(ui, picking, Icon::Eyedropper).on_hover_text(hint);
     changed
 }
 
@@ -1537,9 +1542,7 @@ where
 
 /// The lock holding the two zoom axes together.
 pub(crate) fn link_button(ui: &mut egui::Ui, linked: &mut bool) -> egui::Response {
-    let mut response = ui
-        .selectable_label(*linked, "🔗")
-        .on_hover_text(t!("props.link_zoom"));
+    let mut response = icon_button(ui, Icon::Link, *linked, t!("props.link_zoom"));
     if response.clicked() {
         *linked = !*linked;
         response.mark_changed();
@@ -2494,13 +2497,9 @@ impl VenturiApp {
                                             // The flip is not animated: no
                                             // diamond, only the reset.
                                             let flip_row = param_row(ui, &t!("props.flip"), None, |ui| {
-                                                let x = ui
-                                                    .selectable_label(transform.flip[0], "⬌")
-                                                    .on_hover_text(t!("props.flip_h"))
+                                                let x = icon_button(ui, Icon::FlipHorizontal, transform.flip[0], t!("props.flip_h"))
                                                     .clicked();
-                                                let y = ui
-                                                    .selectable_label(transform.flip[1], "⬍")
-                                                    .on_hover_text(t!("props.flip_v"))
+                                                let y = icon_button(ui, Icon::FlipVertical, transform.flip[1], t!("props.flip_v"))
                                                     .clicked();
                                                 transform.flip[0] ^= x;
                                                 transform.flip[1] ^= y;
@@ -2753,7 +2752,7 @@ impl VenturiApp {
                                                         &mut enabled,
                                                         |ui| {
                                                             if kind.has_grade() {
-                                                                crate::icon_toggle(ui, &mut color_window_open, crate::ToolbarIcon::Color)
+                                                                crate::icon_toggle(ui, &mut color_window_open, Icon::Color)
                                                                     .on_hover_text(t!("color.open_window"));
                                                             }
                                                         },
@@ -3211,12 +3210,17 @@ impl VenturiApp {
                             let tl = &self.session.project.timelines[timeline_id];
                             ui.heading(t!("props.timeline"));
                             ui.label(tl.name.clone());
-                            ui.label(format!(
-                                "{}x{} · {:.2} fps",
+                            let format = format!(
+                                "{}×{} · {} fps",
                                 tl.resolution.0,
                                 tl.resolution.1,
-                                tl.fps.as_f64()
-                            ));
+                                crate::timeline_format_ui::fps_label(tl.fps)
+                            );
+                            let mut change = false;
+                            ui.horizontal(|ui| {
+                                ui.label(format);
+                                change = ui.button(t!("props.change_format")).clicked();
+                            });
                             ui.label(t!("props.track_count", count = tl.tracks.len()));
                             let playhead_secs =
                                 self.timeline_state.playhead as f64 / tl.fps.as_f64().max(1.0);
@@ -3226,6 +3230,9 @@ impl VenturiApp {
                                 secs = format!("{playhead_secs:.2}")
                             ));
                             ui.small(t!("props.no_clip"));
+                            if change {
+                                self.open_project_settings();
+                            }
                         } else {
                             ui.label(t!("props.import_to_start"));
                         }

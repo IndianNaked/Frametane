@@ -1,7 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
-use vv_core::{PersistenceError, Rational, Timeline, Track, TrackKind};
+use vv_core::{
+    PersistenceError, Rational, SetTimelineFormat, Timeline, TimelineFormat, Track, TrackKind,
+};
 use vv_session::{JobId, OtioMerged, Session, SessionEvent};
 
 use crate::ids::{self, key_to_string};
@@ -185,6 +187,7 @@ fn run(session: &mut Session, call: ToolCall) -> ToolResult {
             Ok(ToolOutput::json(json!({ "path": path })))
         }
         ToolCall::CreateTimeline(args) => create_timeline(session, args),
+        ToolCall::SetTimelineFormat(args) => set_timeline_format(session, args),
         ToolCall::AddTrack(args) => edit_tools::add_track(session, args),
         ToolCall::SetTrack(args) => edit_tools::set_track(session, args),
         ToolCall::InsertClip(args) => edit_tools::insert_clip(session, args),
@@ -230,7 +233,7 @@ fn run(session: &mut Session, call: ToolCall) -> ToolResult {
         }
         ToolCall::GetState | ToolCall::ScreenshotUi | ToolCall::SetActiveTimeline(_) => {
             Err(ToolError(
-                "only available when attached to the Venturi window (vv-app mcp --attach)".into(),
+                "only available when attached to the Frametane window (vv-app mcp --attach)".into(),
             ))
         }
         ToolCall::ImportMedia(_)
@@ -283,6 +286,28 @@ fn otio_json(session: &Session, result: &OtioMerged) -> Value {
         "folder": result.folder.map(key_to_string),
         "warnings": result.warnings.iter().map(|w| format!("{w:?}")).collect::<Vec<_>>(),
     })
+}
+
+fn set_timeline_format(session: &mut Session, args: SetTimelineFormatArgs) -> ToolResult {
+    let id = ids::timeline_id(&session.project, &args.timeline_id)?;
+    let current = TimelineFormat::of(&session.project.timelines[id]);
+    let format = TimelineFormat {
+        fps: args
+            .fps
+            .map_or(current.fps, |[num, den]| Rational::new(num, den)),
+        resolution: args
+            .resolution
+            .map_or(current.resolution, |[width, height]| (width, height)),
+    };
+    if !format.is_valid_from(current) {
+        return Err(ToolError(
+            "fps goes from 1 to 1000, width and height are even and from 16 to 16384".into(),
+        ));
+    }
+    if format != current {
+        session.apply(Box::new(SetTimelineFormat::new(id, format)));
+    }
+    Ok(ToolOutput::json(timeline_json(session, id)))
 }
 
 fn create_timeline(session: &mut Session, args: CreateTimelineArgs) -> ToolResult {

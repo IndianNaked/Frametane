@@ -3345,7 +3345,7 @@ fn bench_adjustment_variants() {
     let img_1080 = noise(4548, 1860);
     let img_4k = noise(7680, 4320);
     let title = vv_core::TitleParams {
-        content: vv_core::Keyframed::constant("Venturi".into()),
+        content: vv_core::Keyframed::constant("Frametane".into()),
         size: 120.0,
         ..Default::default()
     };

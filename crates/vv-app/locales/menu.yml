@@ -28,6 +28,14 @@ menu.project:
   en: "Project"
   it: "Progetto"
 
+menu.project_manager:
+  en: "Project manager"
+  it: "Gestione progetti"
+
+menu.timeline_settings:
+  en: "Frame rate and resolution..."
+  it: "Frame rate e risoluzione..."
+
 menu.project_settings:
   en: "Project settings..."
   it: "Impostazioni progetto..."
@@ -101,8 +109,8 @@ menu.paste_hint:
   it: "Incolla alla posizione del playhead"
 
 menu.paste_unsupported:
-  en: "The clipboard comes from a newer Venturi (format %{version}): update to paste it."
-  it: "Gli appunti vengono da un Venturi più recente (formato %{version}): aggiorna per incollarli."
+  en: "The clipboard comes from a newer Frametane (format %{version}): update to paste it."
+  it: "Gli appunti vengono da un Frametane più recente (formato %{version}): aggiorna per incollarli."
 
 menu.paste_malformed:
   en: "Could not read the copied clips: %{error}"
@@ -237,20 +245,29 @@ menu.discord:
   it: "Entra nel server Discord"
 
 menu.about:
-  en: "About Venturi..."
-  it: "Informazioni su Venturi..."
+  en: "About Frametane..."
+  it: "Informazioni su Frametane..."
 
 about.title:
-  en: "About Venturi"
-  it: "Informazioni su Venturi"
+  en: "About Frametane"
+  it: "Informazioni su Frametane"
 
 about.version:
   en: "Version %{version}"
   it: "Versione %{version}"
 
 about.author:
-  en: "Author: %{author}"
-  it: "Autore: %{author}"
+  en: "Author of Venturi: %{author}"
+  it: "Autore di Venturi: %{author}"
+
+about.based_on:
+  en: "Based on Venturi"
+  it: "Basato su Venturi"
+
+about.license:
+  en: "Free software, GPL-3.0-or-later, with no warranty."
+  it: "Software libero, GPL-3.0-or-later, senza garanzia."
+
 about.transcription_model:
   en: "Transcription model: license"
   it: "Modello di trascrizione: licenza"

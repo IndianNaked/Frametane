@@ -254,3 +254,43 @@ fn both_sides_of_a_crossing_are_blurred_past_their_trim() {
     assert_eq!(jobs[0].bounds, (100, 160));
     assert_eq!(jobs[1].bounds, (290, 350));
 }
+
+#[test]
+fn a_timeline_changed_to_another_rate_is_blurred_as_one_made_at_it() {
+    use vv_core::Command;
+    for (footage, from, to) in [(120, 120, 60), (240, 240, 60), (240, 60, 30), (60, 30, 60)] {
+        let at = |rate: i32| {
+            let fps = Rational::new(rate, 1);
+            let mut project = Project::default();
+            let mut media = item(1200);
+            media.meta.fps = Rational::new(footage, 1);
+            let media = project.media_pool.insert(media);
+            let mut clip = Clip::from_source_range(
+                ClipId(1),
+                ClipSource::Media(media),
+                0,
+                1200,
+                0,
+                Rational::conform_rate(fps, Rational::new(footage, 1)),
+            );
+            clip.effects.motion_blur = Some(MotionBlur::default());
+            let id = project.timelines.insert(Timeline {
+                fps,
+                ..timeline(vec![track(vec![clip])])
+            });
+            (project, id)
+        };
+        let (mut changed, id) = at(from);
+        let format = vv_core::TimelineFormat {
+            fps: Rational::new(to, 1),
+            resolution: (1920, 1080),
+        };
+        vv_core::SetTimelineFormat::new(id, format).apply(&mut changed);
+        let (made, made_id) = at(to);
+        let frame = i64::from(to);
+        let job = only_job(&changed, id, frame);
+        assert_eq!(job.key(), only_job(&made, made_id, frame).key());
+        let off = (job.picture() - i64::from(footage)).abs();
+        assert!(off <= i64::from(footage / to) / 2, "one second in: {off}");
+    }
+}

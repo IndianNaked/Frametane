@@ -927,14 +927,17 @@ impl VenturiApp {
             }
             ui.label(egui::RichText::new(counter).weak());
             if ui
-                .add_enabled(count > 0, egui::Button::new("⏶"))
+                .add_enabled(count > 0, crate::icons::IconButton(crate::icons::Icon::Up))
                 .on_hover_text(t!("transcript.previous_match"))
                 .clicked()
             {
                 step = -1;
             }
             if ui
-                .add_enabled(count > 0, egui::Button::new("⏷"))
+                .add_enabled(
+                    count > 0,
+                    crate::icons::IconButton(crate::icons::Icon::Down),
+                )
                 .on_hover_text(t!("transcript.next_match"))
                 .clicked()
             {

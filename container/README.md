@@ -10,7 +10,7 @@ on every change.
 ## Setup (once)
 
 ```sh
-podman build -t venturi-test -f container/Containerfile container/
+podman build -t frametane-test -f container/Containerfile container/
 ```
 
 ## Quick use (single command, throwaway container)
@@ -27,7 +27,7 @@ Uses a separate image (`Containerfile.appimage`, Debian 13) because the
 release must link against an old glibc, not Fedora 44's:
 
 ```sh
-scripts/build-appimage.sh   # -> target/appimage/Venturi-<arch>.AppImage
+scripts/build-appimage.sh   # -> target/appimage/Frametane-<arch>.AppImage
 ```
 
 The script re-enters the container by itself (through
@@ -68,11 +68,11 @@ to eyeball the coordinates of the next click. Useful commands:
 ## Cache between runs
 
 `run.sh`/`session.sh` mount two named Podman volumes
-(`venturi-cargo-registry`, `venturi-target`) so downloaded dependencies and
+(`frametane-cargo-registry`, `frametane-target`) so downloaded dependencies and
 build artifacts persist from one container to the next — only the first
 build is slow (`ffmpeg-next` bindgen + `wgpu`, ~2 minutes), later ones are
 incremental. To start over from scratch:
-`podman volume rm venturi-cargo-registry venturi-target`.
+`podman volume rm frametane-cargo-registry frametane-target`.
 
 ## Known limitations
 

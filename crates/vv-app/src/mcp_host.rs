@@ -247,7 +247,7 @@ fn expire_screenshots(shared: &Shared) {
     ui.screenshots = waiting;
     for (reply, _) in expired {
         let _ = reply.send(Err(ToolError(
-            "the Venturi window is not being drawn (hidden or on another workspace?): \
+            "the Frametane window is not being drawn (hidden or on another workspace?): \
              bring it to the front and retry"
                 .into(),
         )));
@@ -269,7 +269,7 @@ fn handle_request(
         return reply(
             request,
             Err(ToolError(
-                "the user has a dialog open in Venturi: retry once it is closed".into(),
+                "the user has a dialog open in Frametane: retry once it is closed".into(),
             )),
         );
     }
@@ -330,7 +330,7 @@ fn handle_request(
 
 fn unsaved_changes() -> ToolError {
     ToolError(
-        "the project open in Venturi has unsaved changes: save it first (save_project) \
+        "the project open in Frametane has unsaved changes: save it first (save_project) \
          or ask the user"
             .into(),
     )
@@ -403,7 +403,7 @@ fn open_project(shared: &Shared, request: McpRequest) {
             None => return,
             // The user may have opened a project or edited meanwhile.
             Some(slot) if slot.session.epoch() != epoch => Err(ToolError(
-                "another project was opened in Venturi meanwhile: ask the user before replacing it"
+                "another project was opened in Frametane meanwhile: ask the user before replacing it"
                     .into(),
             )),
             Some(slot) if slot.session.has_unsaved_changes() => Err(unsaved_changes()),

@@ -1926,3 +1926,144 @@ fn a_scan_blocks_an_export_whose_compound_holds_an_enabled_plugin() {
     assert!(scan_blocks_export(true, &project, outer, true));
     assert!(!scan_blocks_export(false, &project, outer, true));
 }
+
+/// Footage whose picture `n` has luma `40 + n`, with a second of sound every
+/// other second, on a timeline of its own rate.
+fn numbered_footage(dir: &TempDir, rate: i32, frames: i64) -> (Project, TimelineId) {
+    let path = dir.join(format!("numbered{rate}.mp4"));
+    let seconds = frames as f64 / f64::from(rate);
+    vv_media::test_support::ffmpeg(
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            &format!(
+                "color=gray:s=64x48:r={rate}:d={seconds},format=yuv420p,geq=lum='40+N':cb=128:cr=128"
+            ),
+            "-f",
+            "lavfi",
+            "-i",
+            &format!("sine=440:sample_rate=48000:duration={seconds}"),
+            "-c:v",
+            "libx264",
+            "-qp",
+            "0",
+            "-c:a",
+            "aac",
+        ],
+        &path,
+    );
+    let meta = vv_media::probe(&path).unwrap();
+    assert_eq!(meta.duration_frames, frames);
+    let mut project = Project::default();
+    let media = project.media_pool.insert(vv_core::MediaItem {
+        path,
+        content_hash: 1,
+        meta,
+        compound: None,
+        folder: None,
+    });
+    let clip = |id| {
+        Clip::from_source_range(
+            ClipId(id),
+            ClipSource::Media(media),
+            0,
+            frames,
+            0,
+            Rational::one(),
+        )
+    };
+    let mut video = Track::new(TrackKind::Video);
+    video.clips = vec![clip(1)];
+    let mut audio = Track::new(TrackKind::Audio);
+    audio.clips = vec![clip(2)];
+    let timeline = project.timelines.insert(Timeline {
+        fps: Rational::new(rate, 1),
+        resolution: (64, 48),
+        ..timeline_with(vec![video, audio])
+    });
+    (project, timeline)
+}
+
+fn export_at(
+    project: &Project,
+    timeline: TimelineId,
+    path: PathBuf,
+    fps: Option<Rational>,
+    range: std::ops::Range<FrameIdx>,
+) -> (vv_core::MediaMeta, Vec<i64>, usize) {
+    let mut settings = ExportSettings::new(path.clone());
+    settings.fps = fps;
+    settings.zero_copy = false;
+    settings.video.quality = 0;
+    let progress = Mutex::new(ExportProgress::default());
+    export_timeline(
+        project,
+        timeline,
+        &settings,
+        range,
+        &progress,
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    let mut decoder = vv_media::Decoder::open(&path).unwrap();
+    let mut pictures = Vec::new();
+    while let Some((_, frame)) = decoder.next_frame().unwrap() {
+        pictures.push(i64::from(frame.y[frame.y.len() / 2]) - 40);
+    }
+    let sound = vv_media::decode_audio_track(&path, 0).unwrap().unwrap();
+    let samples = sound.samples.len() / usize::from(sound.channels);
+    (vv_media::probe(&path).unwrap(), pictures, samples)
+}
+
+#[test]
+fn an_export_at_another_rate_keeps_the_duration_and_the_moment_of_each_picture() {
+    let dir = TempDir::new("vv-export-fps");
+    let (project, timeline) = numbered_footage(&dir, 120, 120);
+    let whole = 0..project.timelines[timeline].total_frames();
+    let (_, _, sound_before) = export_at(
+        &project,
+        timeline,
+        dir.join("same.mp4"),
+        None,
+        whole.clone(),
+    );
+    for rate in [30, 60, 144, 240] {
+        let fps = Rational::new(rate, 1);
+        let path = dir.join(format!("out{rate}.mp4"));
+        let (meta, pictures, sound) = export_at(&project, timeline, path, Some(fps), whole.clone());
+        assert_eq!(meta.fps, fps);
+        assert_eq!(pictures.len(), rate as usize, "one second at {rate}");
+        for (n, picture) in pictures.iter().enumerate() {
+            let expected = n as f64 * 120.0 / f64::from(rate);
+            assert!(
+                (*picture as f64 - expected).abs() <= 2.0,
+                "{rate} fps, picture {n}: {picture} instead of {expected}"
+            );
+        }
+        assert_eq!(sound, sound_before, "{rate} fps");
+    }
+}
+
+#[test]
+fn an_export_at_another_rate_takes_the_range_in_frames_of_the_timeline() {
+    let dir = TempDir::new("vv-export-fps-range");
+    let (project, timeline) = numbered_footage(&dir, 120, 120);
+    let fps = Some(Rational::new(60, 1));
+    let (_, pictures, _) = export_at(&project, timeline, dir.join("part.mp4"), fps, 30..90);
+    assert_eq!(pictures.len(), 30);
+    assert!((pictures[0] - 30).abs() <= 1 && (pictures[29] - 88).abs() <= 1);
+}
+
+#[test]
+fn an_absurd_export_rate_is_an_error() {
+    let (project, timeline) = project_with(timeline_with(vec![bench_video_track(vec![
+        solid_color_clip(1, 0, 10, red()),
+    ])]));
+    let mut settings = ExportSettings::new(PathBuf::new());
+    settings.fps = Some(Rational::new(0, 1));
+    let progress = Mutex::new(ExportProgress::default());
+    let cancel = AtomicBool::new(false);
+    let result = export_timeline(&project, timeline, &settings, 0..10, &progress, &cancel);
+    assert!(matches!(result, Err(ExportError::Failed(_))));
+}

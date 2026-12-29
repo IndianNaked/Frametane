@@ -33,7 +33,7 @@ fn the_gpu_gives_the_logits_of_the_cpu() {
     let weights = std::env::var_os("HOME")
         .map(std::path::PathBuf::from)
         .unwrap()
-        .join(".cache/venturi/models")
+        .join(".cache/frametane/models")
         .join(language.weights_file_name());
     // Noise under a rising tone: anything the model reacts to.
     let mut seed = 1u32;
@@ -88,10 +88,10 @@ fn the_gpu_transcribes_as_the_cpu() {
         .unwrap();
     let language = crate::languages::language("it").unwrap();
     let weights = home
-        .join(".cache/venturi/models")
+        .join(".cache/frametane/models")
         .join(language.weights_file_name());
     let wav =
-        std::fs::read(home.join(".cache/venturi/bench-audio/a-2026-09-24_09-22-47.wav")).unwrap();
+        std::fs::read(home.join(".cache/frametane/bench-audio/a-2026-09-24_09-22-47.wav")).unwrap();
     // 16-bit mono 16 kHz.
     let data = &wav[wav.windows(4).position(|w| w == b"data").unwrap() + 8..];
     let samples: Vec<f32> = data

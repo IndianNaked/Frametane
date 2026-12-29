@@ -43,14 +43,19 @@ fn main() {
 /// The icon and the version details Explorer shows.
 #[cfg(windows)]
 fn windows_resources() {
-    let icon = "../../media/icons/windows/venturi-video.ico";
+    let icon = "../../media/icons/windows/frametane.ico";
     println!("cargo:rerun-if-changed={icon}");
     println!("cargo:rerun-if-changed=build.rs");
     let mut resources = winresource::WindowsResource::new();
     resources
         .set_icon(icon)
-        .set("ProductName", "Venturi")
-        .set("FileDescription", "Venturi video editor");
+        .set("ProductName", "Frametane")
+        .set("FileDescription", "Frametane video editor")
+        .set("OriginalFilename", "frametane.exe")
+        .set(
+            "LegalCopyright",
+            "GPL-3.0-or-later. Based on Venturi, copyright of its authors.",
+        );
     resources
         .compile()
         .expect("compiling the Windows resources");

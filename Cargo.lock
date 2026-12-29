@@ -5082,6 +5082,7 @@ version = "0.8.9"
 dependencies = [
  "serde",
  "serde_json",
+ "thiserror 2.0.20",
  "vv-audio",
  "vv-core",
  "vv-media",

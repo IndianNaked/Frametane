@@ -153,26 +153,35 @@ pub(crate) fn masks_section(
                     }
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui
-                        .small_button("×")
-                        .on_hover_text(t!("mask.delete"))
-                        .clicked()
+                    if crate::icons::icon_button(
+                        ui,
+                        crate::icons::Icon::Remove,
+                        false,
+                        t!("mask.delete"),
+                    )
+                    .clicked()
                     {
                         removed = Some(index);
                     }
                     if index + 1 < masks.len()
-                        && ui
-                            .small_button("⏷")
-                            .on_hover_text(t!("mask.move_down"))
-                            .clicked()
+                        && crate::icons::icon_button(
+                            ui,
+                            crate::icons::Icon::Down,
+                            false,
+                            t!("mask.move_down"),
+                        )
+                        .clicked()
                     {
                         swap = Some(index);
                     }
                     if index > 0
-                        && ui
-                            .small_button("⏶")
-                            .on_hover_text(t!("mask.move_up"))
-                            .clicked()
+                        && crate::icons::icon_button(
+                            ui,
+                            crate::icons::Icon::Up,
+                            false,
+                            t!("mask.move_up"),
+                        )
+                        .clicked()
                     {
                         swap = Some(index - 1);
                     }

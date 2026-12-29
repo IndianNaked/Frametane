@@ -5,8 +5,8 @@ file_filter.images:
   it: "immagini"
 
 file_filter.project:
-  en: "Venturi video editor"
-  it: "Venturi video editor"
+  en: "Frametane video editor"
+  it: "Frametane video editor"
 
 project.default_file_name:
   en: "project"
@@ -53,8 +53,8 @@ project.open_failed:
   it: "Apertura fallita: %{error}"
 
 project.already_open:
-  en: "it is already open in another Venturi window or in use by an AI agent"
-  it: "è già aperto in un'altra finestra di Venturi o in uso da un agente AI"
+  en: "it is already open in another Frametane window or in use by an AI agent"
+  it: "è già aperto in un'altra finestra di Frametane o in uso da un agente AI"
 
 project.otio_importing:
   en: "Importing OTIO timeline…"
@@ -244,6 +244,26 @@ project.untitled:
   en: "Untitled project"
   it: "Progetto senza titolo"
 
+project.timeline_section:
+  en: "Timeline: %{name}"
+  it: "Timeline: %{name}"
+
+project.timeline_hint:
+  en: "Can be changed at any time: clips, keyframes, transitions and sound keep their place."
+  it: "Si può cambiare in ogni momento: clip, keyframe, transizioni e audio restano al loro posto."
+
+project.timeline_slower_hint:
+  en: "Cuts move to the nearest frame of the new rate. Motion blur still uses every frame of the footage."
+  it: "I tagli passano al fotogramma più vicino del nuovo frame rate. Il motion blur usa comunque tutti i fotogrammi del girato."
+
+project.timeline_apply:
+  en: "Apply"
+  it: "Applica"
+
+project.timeline_reset:
+  en: "Reset"
+  it: "Ripristina"
+
 project.settings_title:
   en: "Project settings"
   it: "Impostazioni progetto"
@@ -275,3 +295,7 @@ project.precision_standard_hint:
 project.precision_unsupported:
   en: "This GPU cannot compose in 16-bit float: the preview uses 8 bits."
   it: "Questa GPU non può comporre in float a 16 bit: l'anteprima usa 8 bit."
+
+project.autosave_failed:
+  en: "Autosave failed: %{error}"
+  it: "Salvataggio automatico non riuscito: %{error}"

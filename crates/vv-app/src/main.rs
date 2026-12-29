@@ -20,6 +20,7 @@ mod forced_relink_dialog;
 mod grade_panel;
 mod hw_decode;
 mod i18n;
+mod icons;
 mod keyframe_editor;
 mod langpacks;
 mod library;
@@ -43,6 +44,8 @@ mod plugin_editors;
 mod pool_view;
 mod presets;
 mod project_io;
+mod project_manager;
+mod project_posters;
 mod properties_panel;
 mod proxy_worker;
 mod render_ahead;
@@ -54,6 +57,7 @@ mod speed_dialog;
 mod theme;
 mod thumbnail_worker;
 mod timeline_audio;
+mod timeline_format_ui;
 mod timeline_ui;
 mod transcript_panel;
 mod transport;
@@ -66,6 +70,7 @@ mod waveform_worker;
 mod wayland_dnd;
 
 use eframe::wgpu;
+use icons::Icon;
 use media_pool_ui::*;
 use new_timeline_dialog::NewTimelineDialog;
 use paste_attributes::PasteAttributesDialog;
@@ -492,6 +497,12 @@ struct VenturiApp {
     /// Open, import or exit waiting for the answer to "save the
     /// changes?".
     pending_project_switch: Option<ProjectSwitch>,
+    /// Shown in place of the editor.
+    project_manager: Option<project_manager::ProjectManager>,
+    /// `None` in the tests.
+    auto_save: Option<vv_session::recovery::AutoSave>,
+    /// Newer unsaved work of the project just opened.
+    recovery_offer: Option<vv_session::recovery::Recovered>,
     /// The user already answered for the exit: the next close request
     /// goes through.
     quit_confirmed: bool,
@@ -524,7 +535,9 @@ struct VenturiApp {
     settings_path: Option<PathBuf>,
     settings_dialog: Option<settings_dialog::SettingsDialog>,
     about_open: bool,
-    project_settings_open: bool,
+    project_settings: Option<timeline_format_ui::ProjectSettings>,
+    /// The timeline shown and its rate, see `follow_timeline_rate`.
+    followed_rate: Option<(TimelineId, vv_core::Rational)>,
     /// Serving MCP to agents (see `mcp_host`); follows the setting.
     mcp: Option<mcp_host::McpHost>,
     /// `Session::epoch` last caught up with: the agent may replace the
@@ -642,6 +655,9 @@ impl Default for VenturiApp {
             window_title: String::new(),
             about_icon: None,
             pending_project_switch: None,
+            project_manager: None,
+            auto_save: None,
+            recovery_offer: None,
             quit_confirmed: false,
             project_error: None,
             relink_message: None,
@@ -656,7 +672,8 @@ impl Default for VenturiApp {
             settings_path: None,
             settings_dialog: None,
             about_open: false,
-            project_settings_open: false,
+            project_settings: None,
+            followed_rate: None,
             mcp: None,
             seen_epoch: 0,
             mcp_forced: false,
@@ -2825,6 +2842,9 @@ impl VenturiApp {
         if self.settings.proxy() != before.proxy() {
             self.apply_proxy_settings();
         }
+        if let Some(auto_save) = &mut self.auto_save {
+            auto_save.set_interval(autosave_interval(&self.settings));
+        }
         vv_media::hw::set_budget_bytes(self.settings.hw_decode_budget_bytes());
         if self.settings.hw_decode != before.hw_decode {
             hw_decode::apply(self.settings.hw_decode);
@@ -2952,7 +2972,7 @@ impl VenturiApp {
         self.settings_path
             .as_ref()
             .map(|p| p.with_file_name("vst3-scan.marker"))
-            .unwrap_or_else(|| std::env::temp_dir().join("venturi-vst3-scan.marker"))
+            .unwrap_or_else(|| std::env::temp_dir().join("frametane-vst3-scan.marker"))
     }
 
     fn poll_plugin_scan(&mut self) {
@@ -3481,6 +3501,7 @@ impl VenturiApp {
     /// the project, e.g. by undoing the import or the timeline that
     /// created them.
     fn forget_removed_entities(&mut self) {
+        self.follow_timeline_rate();
         if self.browsing.is_some() && self.browsing_item().is_none() {
             self.stop_browsing();
         }
@@ -3614,7 +3635,7 @@ impl VenturiApp {
         true
     }
 
-    /// Text from the system clipboard: clips or media copied by Venturi,
+    /// Text from the system clipboard: clips or media copied by Frametane,
     /// maybe another instance or project. Any other text pastes what this
     /// instance copied last.
     fn paste_text(&mut self, text: &str) {
@@ -4114,26 +4135,10 @@ pub(crate) fn format_duration(duration_frames: vv_core::FrameIdx, fps: f64) -> S
     }
 }
 
-#[derive(Clone, Copy)]
-enum ToolbarIcon {
-    Media,
-    Effects,
-    Curves,
-    Mixer,
-    Color,
-    Properties,
-    Eyedropper,
-}
-
 /// Panel toggle of the toolbar: hand-drawn icon and label, filled with the
 /// accent when the panel is open.
-fn toolbar_toggle(
-    ui: &mut egui::Ui,
-    on: &mut bool,
-    icon: ToolbarIcon,
-    label: &str,
-) -> egui::Response {
-    const ICON: f32 = 14.0;
+fn toolbar_toggle(ui: &mut egui::Ui, on: &mut bool, icon: Icon, label: &str) -> egui::Response {
+    const ICON: f32 = 15.0;
     const PADDING: f32 = 6.0;
     let galley = ui.painter().layout_no_wrap(
         label.to_owned(),
@@ -4156,7 +4161,7 @@ fn toolbar_toggle(
     }
     let color = visuals.fg_stroke.color;
     let icon_center = egui::pos2(rect.left() + PADDING + ICON / 2.0, rect.center().y);
-    paint_toolbar_icon(painter, icon, icon_center, color);
+    icons::paint(painter, icon, icon_center, ICON, color);
     painter.galley(
         egui::pos2(
             rect.left() + PADDING * 2.0 + ICON,
@@ -4169,7 +4174,7 @@ fn toolbar_toggle(
 }
 
 /// `toolbar_toggle` without its label, for a panel's header.
-fn icon_toggle(ui: &mut egui::Ui, on: &mut bool, icon: ToolbarIcon) -> egui::Response {
+fn icon_toggle(ui: &mut egui::Ui, on: &mut bool, icon: Icon) -> egui::Response {
     let side = ui.spacing().interact_size.y;
     let (rect, mut response) = ui.allocate_exact_size(egui::vec2(side, side), egui::Sense::click());
     if response.clicked() {
@@ -4181,96 +4186,14 @@ fn icon_toggle(ui: &mut egui::Ui, on: &mut bool, icon: ToolbarIcon) -> egui::Res
     if *on || response.hovered() {
         painter.rect_filled(rect, 3.0, visuals.weak_bg_fill);
     }
-    paint_toolbar_icon(painter, icon, rect.center(), visuals.fg_stroke.color);
+    icons::paint(
+        painter,
+        icon,
+        rect.center(),
+        side * 0.75,
+        visuals.fg_stroke.color,
+    );
     response
-}
-
-fn paint_toolbar_icon(
-    painter: &egui::Painter,
-    icon: ToolbarIcon,
-    c: egui::Pos2,
-    color: egui::Color32,
-) {
-    let stroke = egui::Stroke::new(1.3, color);
-    match icon {
-        // Two stacked frames.
-        ToolbarIcon::Media => {
-            let back =
-                egui::Rect::from_center_size(c + egui::vec2(2.0, -2.0), egui::vec2(10.0, 7.0));
-            let front = back.translate(egui::vec2(-4.0, 4.0));
-            painter.line_segment([back.left_top(), back.right_top()], stroke);
-            painter.line_segment([back.right_top(), back.right_bottom()], stroke);
-            painter.rect_stroke(front, 1.0, stroke, egui::StrokeKind::Middle);
-        }
-        // Four-point spark.
-        ToolbarIcon::Effects => {
-            let (long, short) = (6.5, 1.8);
-            let points = (0..8)
-                .map(|i| {
-                    let angle =
-                        i as f32 * std::f32::consts::FRAC_PI_4 - std::f32::consts::FRAC_PI_2;
-                    let r = if i % 2 == 0 { long } else { short };
-                    c + r * egui::vec2(angle.cos(), angle.sin())
-                })
-                .collect();
-            painter.add(egui::Shape::closed_line(points, stroke));
-        }
-        // An S curve between two keyframe dots.
-        ToolbarIcon::Curves => {
-            let (from, to) = (c + egui::vec2(-6.0, 4.0), c + egui::vec2(6.0, -4.0));
-            painter.add(egui::epaint::CubicBezierShape::from_points_stroke(
-                [
-                    from,
-                    c + egui::vec2(1.0, 4.0),
-                    c + egui::vec2(-1.0, -4.0),
-                    to,
-                ],
-                false,
-                egui::Color32::TRANSPARENT,
-                stroke,
-            ));
-            painter.circle_filled(from, 1.8, color);
-            painter.circle_filled(to, 1.8, color);
-        }
-        // Three faders.
-        ToolbarIcon::Mixer => {
-            for (dx, knob) in [(-4.0, 2.0), (0.0, -3.0), (4.0, 0.5)] {
-                let x = c.x + dx;
-                painter.line_segment([egui::pos2(x, c.y - 6.0), egui::pos2(x, c.y + 6.0)], stroke);
-                painter.rect_filled(
-                    egui::Rect::from_center_size(egui::pos2(x, c.y + knob), egui::vec2(3.5, 2.0)),
-                    0.5,
-                    color,
-                );
-            }
-        }
-        // A color wheel with its puck off center.
-        ToolbarIcon::Color => {
-            painter.circle_stroke(c, 6.0, stroke);
-            painter.line_segment([c - egui::vec2(6.0, 0.0), c + egui::vec2(6.0, 0.0)], stroke);
-            painter.line_segment([c - egui::vec2(0.0, 6.0), c + egui::vec2(0.0, 6.0)], stroke);
-            painter.circle_filled(c + egui::vec2(2.6, -2.6), 2.0, color);
-        }
-        // Three slider tracks with their knobs.
-        ToolbarIcon::Properties => {
-            for (dy, knob) in [(-4.0, 2.0), (0.0, -3.0), (4.0, 0.5)] {
-                let y = c.y + dy;
-                painter.line_segment([egui::pos2(c.x - 6.0, y), egui::pos2(c.x + 6.0, y)], stroke);
-                painter.circle_filled(egui::pos2(c.x + knob, y), 1.8, color);
-            }
-        }
-        // A pipette: bulb at the top right, tip at the bottom left.
-        ToolbarIcon::Eyedropper => {
-            let tip = c + egui::vec2(-6.0, 6.0);
-            let neck = c + egui::vec2(2.0, -2.0);
-            painter.line_segment([tip, neck], egui::Stroke::new(2.2, color));
-            painter.line_segment(
-                [c + egui::vec2(0.0, -4.5), c + egui::vec2(4.5, 0.0)],
-                stroke,
-            );
-            painter.circle_filled(c + egui::vec2(3.8, -3.8), 2.6, color);
-        }
-    }
 }
 
 /// A dot and a short text in `color`, for a state of the editor.
@@ -4301,63 +4224,17 @@ fn agent_indicator(ui: &mut egui::Ui, last_tool: Option<&str>) {
     });
 }
 
-/// Hand-drawn magnet: on some platforms (Asahi) egui's fonts
-/// do not have the 🧲 glyph.
-fn magnet_toggle(ui: &mut egui::Ui, enabled: &mut bool) -> egui::Response {
-    let size = egui::vec2(26.0, 22.0);
-    let (rect, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
+fn autosave_interval(settings: &settings::Settings) -> Option<std::time::Duration> {
+    let secs = settings.autosave_secs?;
+    Some(std::time::Duration::from_secs(secs.into()))
+}
+
+/// Icon that turns `on` and off.
+fn tool_toggle(ui: &mut egui::Ui, icon: Icon, on: &mut bool, hint: String) -> egui::Response {
+    let mut response = icons::icon_button(ui, icon, *on, hint);
     if response.clicked() {
-        *enabled = !*enabled;
+        *on = !*on;
         response.mark_changed();
-    }
-    if ui.is_rect_visible(rect) {
-        let visuals = ui.style().interact_selectable(&response, *enabled);
-        let painter = ui.painter();
-        painter.rect_filled(rect, visuals.corner_radius, visuals.weak_bg_fill);
-
-        let c = rect.center();
-        let r: f32 = 6.0;
-        let leg_top = c.y - 6.0;
-        let arc_center_y = c.y + 1.0;
-        let stroke = egui::Stroke::new(2.0, visuals.fg_stroke.color);
-
-        painter.line_segment(
-            [
-                egui::pos2(c.x - r, leg_top),
-                egui::pos2(c.x - r, arc_center_y),
-            ],
-            stroke,
-        );
-        painter.line_segment(
-            [
-                egui::pos2(c.x + r, leg_top),
-                egui::pos2(c.x + r, arc_center_y),
-            ],
-            stroke,
-        );
-        // Lower arc: t=0 -> left leg, t=π -> right leg,
-        // passing through the lowest point at t=π/2 (it closes the "U").
-        let arc_points: Vec<egui::Pos2> = (0..=16)
-            .map(|i| {
-                let t = std::f32::consts::PI * (i as f32 / 16.0);
-                egui::pos2(c.x - r * t.cos(), arc_center_y + r * t.sin())
-            })
-            .collect();
-        painter.add(egui::Shape::line(arc_points, stroke));
-
-        // Poles at the two tips, colored like a real horseshoe
-        // magnet (schoolbook convention: red and grey).
-        let pole_size = egui::vec2(r + 1.0, 3.0);
-        painter.rect_filled(
-            egui::Rect::from_center_size(egui::pos2(c.x - r, leg_top - 1.0), pole_size),
-            1.0,
-            egui::Color32::from_rgb(200, 60, 60),
-        );
-        painter.rect_filled(
-            egui::Rect::from_center_size(egui::pos2(c.x + r, leg_top - 1.0), pole_size),
-            1.0,
-            egui::Color32::from_rgb(200, 200, 200),
-        );
     }
     response
 }
@@ -4367,100 +4244,16 @@ fn timeline_tool_button(
     ui: &mut egui::Ui,
     current: &mut timeline_ui::TimelineTool,
     tool: timeline_ui::TimelineTool,
+    hint: String,
 ) -> egui::Response {
-    let size = egui::vec2(26.0, 22.0);
-    let (rect, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
+    let icon = match tool {
+        timeline_ui::TimelineTool::Select => Icon::Select,
+        timeline_ui::TimelineTool::Slip => Icon::Slip,
+    };
+    let mut response = icons::icon_button(ui, icon, *current == tool, hint);
     if response.clicked() && *current != tool {
         *current = tool;
         response.mark_changed();
-    }
-    if ui.is_rect_visible(rect) {
-        let visuals = ui.style().interact_selectable(&response, *current == tool);
-        let painter = ui.painter();
-        painter.rect_filled(rect, visuals.corner_radius, visuals.weak_bg_fill);
-        let color = visuals.fg_stroke.color;
-        let stroke = egui::Stroke::new(1.3, color);
-        let c = rect.center();
-        match tool {
-            timeline_ui::TimelineTool::Select => {
-                let tip = c + egui::vec2(-3.5, -7.0);
-                let outline = [
-                    (0.0, 0.0),
-                    (0.0, 12.0),
-                    (3.0, 9.2),
-                    (5.2, 13.8),
-                    (7.2, 12.9),
-                    (5.0, 8.4),
-                    (8.8, 8.4),
-                ]
-                .map(|(x, y)| tip + egui::vec2(x, y));
-                painter.add(egui::Shape::closed_line(outline.to_vec(), stroke));
-            }
-            // "[ ]" with arrows inside, like the timeline cursor.
-            timeline_ui::TimelineTool::Slip => {
-                for (x, towards) in [(c.x - 7.0, 1.0), (c.x + 7.0, -1.0)] {
-                    painter.add(egui::Shape::line(
-                        vec![
-                            egui::pos2(x + towards * 3.0, c.y - 6.0),
-                            egui::pos2(x, c.y - 6.0),
-                            egui::pos2(x, c.y + 6.0),
-                            egui::pos2(x + towards * 3.0, c.y + 6.0),
-                        ],
-                        stroke,
-                    ));
-                }
-                painter.line_segment([c - egui::vec2(3.0, 0.0), c + egui::vec2(3.0, 0.0)], stroke);
-                for dir in [-1.0f32, 1.0] {
-                    let tip = c + egui::vec2(dir * 4.5, 0.0);
-                    painter.add(egui::Shape::convex_polygon(
-                        vec![
-                            tip,
-                            tip - egui::vec2(dir * 3.0, 2.8),
-                            tip - egui::vec2(dir * 3.0, -2.8),
-                        ],
-                        color,
-                        egui::Stroke::NONE,
-                    ));
-                }
-            }
-        }
-    }
-    response
-}
-
-/// Box with four corner handles and the pivot at the center.
-fn transform_overlay_toggle(ui: &mut egui::Ui, enabled: &mut bool) -> egui::Response {
-    let size = egui::vec2(26.0, 22.0);
-    let (rect, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
-    if response.clicked() {
-        *enabled = !*enabled;
-        response.mark_changed();
-    }
-    if ui.is_rect_visible(rect) {
-        let visuals = ui.style().interact_selectable(&response, *enabled);
-        let painter = ui.painter();
-        painter.rect_filled(rect, visuals.corner_radius, visuals.weak_bg_fill);
-        let color = visuals.fg_stroke.color;
-        let frame = egui::Rect::from_center_size(rect.center(), egui::vec2(14.0, 11.0));
-        painter.rect_stroke(
-            frame,
-            0.0,
-            egui::Stroke::new(1.2, color),
-            egui::StrokeKind::Middle,
-        );
-        for corner in [
-            frame.left_top(),
-            frame.right_top(),
-            frame.left_bottom(),
-            frame.right_bottom(),
-        ] {
-            painter.rect_filled(
-                egui::Rect::from_center_size(corner, egui::vec2(4.0, 4.0)),
-                0.0,
-                color,
-            );
-        }
-        painter.circle_stroke(frame.center(), 2.0, egui::Stroke::new(1.2, color));
     }
     response
 }
@@ -4632,6 +4425,7 @@ impl eframe::App for VenturiApp {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.pump_plugin_editors(ctx);
         self.poll_plugin_scan_hidden();
+        self.auto_save(ctx);
         if let Some(audio) = &self.timeline_audio {
             audio.service_plugin_restarts();
         }
@@ -4657,6 +4451,9 @@ impl eframe::App for VenturiApp {
     // bundle that is still loading.
     fn on_exit(&mut self) {
         self.abandon_plugin_scan();
+        if let Some(auto_save) = self.auto_save.take() {
+            auto_save.end();
+        }
     }
 }
 
@@ -4684,6 +4481,45 @@ impl VenturiApp {
             self.timeline_audio.as_mut(),
             group_open,
         );
+        if borrowed {
+            self.mcp_return_session();
+        }
+    }
+
+    fn start_auto_save(&mut self) {
+        if let Some(dir) = project_manager::recovery_dir() {
+            let interval = autosave_interval(&self.settings);
+            self.auto_save = Some(vv_session::recovery::AutoSave::new(dir, interval));
+        }
+    }
+
+    /// Here and not in `frame_ui`: an agent can edit with the window hidden.
+    fn auto_save(&mut self, ctx: &egui::Context) {
+        if self.auto_save.is_none() || self.undo_group_open() {
+            return;
+        }
+        let Some(borrowed) = self.mcp_borrow_session() else {
+            return;
+        };
+        if let Some(mut auto_save) = self.auto_save.take() {
+            if self.settings.autosave_project
+                && !self.is_timeline_playing()
+                && auto_save.is_due(&self.session)
+                && let Some(path) = self.session.path().map(Path::to_path_buf)
+            {
+                self.save_project_to(&path);
+            }
+            let name = self.project_label();
+            auto_save.tick(&self.session, &name);
+            if let Some(error) = auto_save.take_error() {
+                self.project_error =
+                    Some(t!("project.autosave_failed", error = error).into_owned());
+            }
+            if let Some(next) = auto_save.next_in() {
+                ctx.request_repaint_after(next);
+            }
+            self.auto_save = Some(auto_save);
+        }
         if borrowed {
             self.mcp_return_session();
         }
@@ -4766,6 +4602,11 @@ impl VenturiApp {
                 .request_repaint_after(at.saturating_duration_since(std::time::Instant::now()));
         }
         self.sync_window_title(ui.ctx());
+        self.follow_timeline_rate();
+
+        if self.show_project_manager(ui) {
+            return;
+        }
 
         self.handle_shortcuts(ui);
 
@@ -4776,31 +4617,31 @@ impl VenturiApp {
                 toolbar_toggle(
                     ui,
                     &mut self.settings.panels.media_pool_open,
-                    ToolbarIcon::Media,
+                    Icon::Media,
                     &t!("toolbar.media_pool"),
                 );
                 toolbar_toggle(
                     ui,
                     &mut self.settings.panels.effects_open,
-                    ToolbarIcon::Effects,
+                    Icon::Effects,
                     &t!("toolbar.effects"),
                 );
                 toolbar_toggle(
                     ui,
                     &mut self.settings.panels.keyframe_editor_open,
-                    ToolbarIcon::Curves,
+                    Icon::Curves,
                     &t!("toolbar.keyframe_editor"),
                 );
                 toolbar_toggle(
                     ui,
                     &mut self.settings.panels.mixer_open,
-                    ToolbarIcon::Mixer,
+                    Icon::Mixer,
                     &t!("toolbar.mixer"),
                 );
                 toolbar_toggle(
                     ui,
                     &mut self.settings.panels.color_window_open,
-                    ToolbarIcon::Color,
+                    Icon::Color,
                     &t!("toolbar.color"),
                 );
                 if let Some(err) = &self.project_error {
@@ -4820,7 +4661,7 @@ impl VenturiApp {
                     toolbar_toggle(
                         ui,
                         &mut self.settings.panels.inspector_open,
-                        ToolbarIcon::Properties,
+                        Icon::Properties,
                         &t!("menu.inspector"),
                     );
                     if let Some(mcp) = self.mcp.as_ref().filter(|mcp| mcp.clients() > 0) {
@@ -4842,6 +4683,7 @@ impl VenturiApp {
         self.show_relink_message(ui);
         self.show_forced_relink_dialog(ui.ctx());
         self.show_unsaved_changes_dialog(ui);
+        self.show_recovery_offer(ui);
         self.show_new_timeline_dialog(ui.ctx());
         self.show_record_needs_save(ui.ctx());
         self.show_paste_image_dialog(ui.ctx());
@@ -5318,21 +5160,33 @@ impl VenturiApp {
                 .resizable(false)
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        magnet_toggle(ui, &mut self.snapping_enabled)
-                            .on_hover_text(t!("toolbar.snapping"));
-                        transform_overlay_toggle(ui, &mut self.show_transform_overlay)
-                            .on_hover_text(t!("toolbar.transform_overlay"));
+                        tool_toggle(
+                            ui,
+                            Icon::Magnet,
+                            &mut self.snapping_enabled,
+                            t!("toolbar.snapping").into_owned(),
+                        );
+                        tool_toggle(
+                            ui,
+                            Icon::Transform,
+                            &mut self.show_transform_overlay,
+                            t!("toolbar.transform_overlay").into_owned(),
+                        );
                         ui.separator();
                         let keymap = &self.settings.keymap;
                         let tool = &mut self.timeline_state.tool;
-                        timeline_tool_button(ui, tool, timeline_ui::TimelineTool::Select)
-                            .on_hover_text(
-                                keymap.menu_label(&t!("toolbar.select_tool"), Action::SelectTool),
-                            );
-                        timeline_tool_button(ui, tool, timeline_ui::TimelineTool::Slip)
-                            .on_hover_text(
-                                keymap.menu_label(&t!("toolbar.slip_tool"), Action::SlipTool),
-                            );
+                        timeline_tool_button(
+                            ui,
+                            tool,
+                            timeline_ui::TimelineTool::Select,
+                            keymap.menu_label(&t!("toolbar.select_tool"), Action::SelectTool),
+                        );
+                        timeline_tool_button(
+                            ui,
+                            tool,
+                            timeline_ui::TimelineTool::Slip,
+                            keymap.menu_label(&t!("toolbar.slip_tool"), Action::SlipTool),
+                        );
                     });
                 });
             let (total, playhead, marks, playing) = self.transport_state();
@@ -5603,7 +5457,7 @@ impl VenturiApp {
 }
 
 fn app_icon() -> Option<egui::IconData> {
-    const PNG: &[u8] = include_bytes!("../../../media/icons/png/vv-icon-256.png");
+    const PNG: &[u8] = include_bytes!("../../../media/icons/png/frametane-256.png");
     let decoder = png::Decoder::new(std::io::Cursor::new(PNG));
     let mut reader = decoder.read_info().ok()?;
     let mut buf = vec![0; reader.output_buffer_size()?];
@@ -5619,6 +5473,8 @@ fn app_icon() -> Option<egui::IconData> {
     })
 }
 
+pub(crate) const APP_NAME: &str = "Frametane";
+
 fn main() -> eframe::Result<()> {
     env_logger::init();
 
@@ -5628,6 +5484,7 @@ fn main() -> eframe::Result<()> {
         // SAFETY: no other thread started yet.
         unsafe { disable_broken_overlay() };
     }
+    vv_core::dirs::adopt_former_folders();
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("mcp") {
         run_mcp_command(&args[1..]);
@@ -5650,10 +5507,10 @@ fn main() -> eframe::Result<()> {
     std::thread::spawn(vv_render::text::warm_up);
 
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("Venturi")
+        .with_title(APP_NAME)
         // It must match the name of the .desktop, otherwise the Wayland
         // compositors do not associate the icon with the window.
-        .with_app_id("venturi");
+        .with_app_id("frametane");
     if let Some(icon) = app_icon() {
         viewport = viewport.with_icon(icon);
     }
@@ -5697,7 +5554,7 @@ fn main() -> eframe::Result<()> {
     };
 
     eframe::run_native(
-        "venturi",
+        "frametane",
         options,
         Box::new(move |cc| {
             // Timeline zoom with Alt+scroll instead of the default Ctrl.
@@ -5745,7 +5602,12 @@ fn main() -> eframe::Result<()> {
             {
                 app.wayland_dnd = wayland_dnd::WaylandDnd::start(cc);
             }
+            app.start_auto_save();
+            let nothing_to_open = startup_paths.is_empty();
             app.open_paths(startup_paths);
+            if nothing_to_open || app.project_error.is_some() {
+                app.open_project_manager();
+            }
             app.apply_mcp_setting(&cc.egui_ctx);
             Ok(Box::new(app))
         }),

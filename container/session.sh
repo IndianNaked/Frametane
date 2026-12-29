@@ -24,12 +24,12 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 REPO_ROOT="$(pwd)"
-NAME=venturi-session
+NAME=frametane-session
 
 case "${1:-}" in
     start)
-        podman volume create venturi-cargo-registry >/dev/null 2>&1 || true
-        podman volume create venturi-target >/dev/null 2>&1 || true
+        podman volume create frametane-cargo-registry >/dev/null 2>&1 || true
+        podman volume create frametane-target >/dev/null 2>&1 || true
         mkdir -p container/shots
         if podman container exists "$NAME"; then
             echo "Session '$NAME' already running (container/session.sh stop to stop it)." >&2
@@ -37,9 +37,9 @@ case "${1:-}" in
         fi
         podman run -d --name "$NAME" \
             -v "$REPO_ROOT:/workspace:Z" \
-            -v venturi-cargo-registry:/root/.cargo/registry \
-            -v venturi-target:/cargo-target \
-            venturi-test \
+            -v frametane-cargo-registry:/root/.cargo/registry \
+            -v frametane-target:/cargo-target \
+            frametane-test \
             sleep infinity
         # The entrypoint normally does `exec "$@"` after starting Xvfb, but
         # here the main process is `sleep infinity` (to stay alive

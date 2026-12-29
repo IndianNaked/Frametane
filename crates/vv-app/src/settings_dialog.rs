@@ -470,7 +470,10 @@ impl SettingsDialog {
                         ui.add(egui::TextEdit::singleline(&mut dir.as_str()).desired_width(240.0))
                             .on_hover_text(&dir);
                         if ui
-                            .add_enabled(!locked, egui::Button::new("🗁"))
+                            .add_enabled(
+                                !locked,
+                                crate::icons::IconButton(crate::icons::Icon::Folder),
+                            )
                             .on_hover_text(t!("settings.cache_choose"))
                             .on_disabled_hover_text(hover(caches.clearing_any()))
                             .clicked()
@@ -479,7 +482,10 @@ impl SettingsDialog {
                         }
                         if settings.cache_dirs.contains_key(name)
                             && ui
-                                .add_enabled(!locked, egui::Button::new("⟲"))
+                                .add_enabled(
+                                    !locked,
+                                    crate::icons::IconButton(crate::icons::Icon::Reset),
+                                )
                                 .on_hover_text(t!("settings.cache_reset"))
                                 .on_disabled_hover_text(hover(caches.clearing_any()))
                                 .clicked()
@@ -651,7 +657,44 @@ fn general_section(ui: &mut egui::Ui, settings: &mut Settings) -> bool {
             t!("settings.kinetic_scroll_media_pool"),
         )
         .changed();
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        ui.label(t!("settings.autosave"))
+            .on_hover_text(t!("settings.autosave_hint"));
+        let mut items: Vec<_> = crate::settings::AUTOSAVE_SECS
+            .iter()
+            .map(|&secs| (Some(secs), interval_text(secs), true))
+            .collect();
+        items.push((None, t!("settings.autosave_off").into_owned(), true));
+        changed |= preview_combo(
+            ui,
+            "settings_autosave",
+            &mut settings.autosave_secs,
+            &items,
+            None,
+            None,
+            None,
+        );
+    });
+    changed |= ui
+        .add_enabled(
+            settings.autosave_secs.is_some(),
+            egui::Checkbox::new(
+                &mut settings.autosave_project,
+                t!("settings.autosave_project"),
+            ),
+        )
+        .on_hover_text(t!("settings.autosave_project_hint"))
+        .changed();
     changed
+}
+
+fn interval_text(secs: u32) -> String {
+    if secs < 60 {
+        t!("settings.every_seconds", count = secs).into_owned()
+    } else {
+        t!("settings.every_minutes", count = secs / 60).into_owned()
+    }
 }
 
 /// `(changed, pick the folder)`.

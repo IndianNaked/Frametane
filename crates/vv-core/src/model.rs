@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use crate::grade::{GradePreset, GradeTracks, GradeValue};
 use crate::stable_hash::StableHasher;
+use crate::timeline_format::retime_transition;
 
 pub use crate::id_map::{FolderId, Id, IdMap, MediaId, TimelineId};
 
@@ -2228,6 +2229,19 @@ impl Clip {
         self.timeline_len = (end - self.timeline_start).max(1);
         self.source_offset = convert_frames(self.source_offset, from, to);
         self.conform(conform_rate);
+        self.fade_in = convert_frames(self.fade_in, from, to).min(self.timeline_len);
+        self.fade_out = convert_frames(self.fade_out, from, to).min(self.timeline_len);
+        for transition in [
+            &mut self.effects.transition_in,
+            &mut self.effects.transition_out,
+        ] {
+            retime_transition(transition, from, to, self.timeline_len);
+        }
+        // Its source frames are those of the timeline.
+        if self.is_generator() {
+            self.effects.rescale_keyframe_times(from, to);
+            self.freeze = self.freeze.map(|frame| convert_frames(frame, from, to));
+        }
     }
 
     /// Opacity/volume multiplier at `timeline_frame` for the

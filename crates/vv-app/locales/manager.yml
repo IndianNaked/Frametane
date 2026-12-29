@@ -1,0 +1,169 @@
+_version: 2
+
+manager.subtitle:
+  en: "Projects"
+  it: "Progetti"
+
+manager.create:
+  en: "Create project"
+  it: "Crea progetto"
+
+manager.open:
+  en: "Open project..."
+  it: "Apri progetto..."
+
+manager.open_project:
+  en: "Open"
+  it: "Apri"
+
+manager.skip:
+  en: "Start without a project"
+  it: "Inizia senza progetto"
+
+manager.skip_hint:
+  en: "Opens the editor empty: the first clip sets the frame rate and resolution."
+  it: "Apre l'editor vuoto: la prima clip decide frame rate e risoluzione."
+
+manager.search:
+  en: "Search projects"
+  it: "Cerca progetti"
+
+manager.sort_opened:
+  en: "Last opened"
+  it: "Ultima apertura"
+
+manager.sort_modified:
+  en: "Last modified"
+  it: "Ultima modifica"
+
+manager.sort_name:
+  en: "Name"
+  it: "Nome"
+
+manager.empty:
+  en: "No projects yet. Create one, or drop your clips here."
+  it: "Ancora nessun progetto. Creane uno, o trascina qui le tue clip."
+
+manager.no_match:
+  en: "No project matches the search."
+  it: "Nessun progetto corrisponde alla ricerca."
+
+manager.missing:
+  en: "File not found"
+  it: "File non trovato"
+
+manager.rename:
+  en: "Rename..."
+  it: "Rinomina..."
+
+manager.rename_title:
+  en: "Rename project"
+  it: "Rinomina progetto"
+
+manager.rename_apply:
+  en: "Rename"
+  it: "Rinomina"
+
+manager.show_in_folder:
+  en: "Show in folder"
+  it: "Mostra nella cartella"
+
+manager.remove:
+  en: "Remove from list"
+  it: "Togli dall'elenco"
+
+manager.remove_hint:
+  en: "The project file is not deleted."
+  it: "Il file del progetto non viene eliminato."
+
+manager.default_name:
+  en: "My project"
+  it: "Il mio progetto"
+
+manager.name:
+  en: "Name"
+  it: "Nome"
+
+manager.folder:
+  en: "Folder"
+  it: "Cartella"
+
+manager.browse:
+  en: "Choose the folder"
+  it: "Scegli la cartella"
+
+manager.format_hint:
+  en: "Frame rate and resolution can be changed later."
+  it: "Frame rate e risoluzione si possono cambiare in seguito."
+
+manager.name_empty:
+  en: "Give the project a name."
+  it: "Dai un nome al progetto."
+
+manager.name_invalid:
+  en: "This name cannot be used for a file."
+  it: "Questo nome non si può usare per un file."
+
+manager.name_taken:
+  en: "There is already a project with this name in the folder."
+  it: "Nella cartella c'è già un progetto con questo nome."
+
+manager.folder_invalid:
+  en: "Choose a folder."
+  it: "Scegli una cartella."
+
+manager.folder_failed:
+  en: "The folder cannot be created: %{error}"
+  it: "Impossibile creare la cartella: %{error}"
+
+manager.just_now:
+  en: "Just now"
+  it: "Adesso"
+
+manager.minutes_ago:
+  en: "%{count} min ago"
+  it: "%{count} min fa"
+
+manager.hours_ago:
+  en: "%{count} h ago"
+  it: "%{count} h fa"
+
+manager.yesterday:
+  en: "Yesterday"
+  it: "Ieri"
+
+manager.days_ago:
+  en: "%{count} days ago"
+  it: "%{count} giorni fa"
+
+manager.recovered_title:
+  en: "Unsaved work was recovered"
+  it: "È stato recuperato del lavoro non salvato"
+
+manager.recovered_hint:
+  en: "The app closed unexpectedly before these changes were saved."
+  it: "L'app si è chiusa all'improvviso prima di salvare queste modifiche."
+
+manager.recover:
+  en: "Recover"
+  it: "Recupera"
+
+manager.discard:
+  en: "Discard"
+  it: "Elimina"
+
+manager.discard_confirm:
+  en: "Discard for good?"
+  it: "Eliminare per sempre?"
+
+manager.recovery_offer:
+  en: "Recover unsaved work?"
+  it: "Recuperare il lavoro non salvato?"
+
+manager.recovery_offer_detail:
+  en: "The app closed unexpectedly with changes to this project that were not saved. Last copy: %{time}."
+  it: "L'app si è chiusa all'improvviso con modifiche a questo progetto non salvate. Ultima copia: %{time}."
+
+manager.keep_saved:
+  en: "Keep the saved version"
+  it: "Tieni la versione salvata"

@@ -1,4 +1,8 @@
-# Venturi — architecture
+# Frametane — architecture
+
+Frametane is a fork of [Venturi](https://github.com/VenturiVideo/Venturi). Some
+names stay Venturi's: `VenturiApp`, the `.vvproj` extension, and the keys read by
+both editors (`metadata.venturi` in OTIO files, the clipboard header).
 
 An editing-focused video editor: multi-track cutting,
 transforms, opacity and blend modes, filters, transitions, compound clips,
@@ -177,7 +181,7 @@ struct Keyframed<T> { keyframes: Vec<(FrameIdx, T, Interpolation)>, default: T }
   as the playhead.
 - **Proxy** (`vv-media/src/proxy.rs`, thread `vv-app::proxy_worker`): for
   every imported media, all-intra H.264 in
-  `$XDG_CACHE_HOME/venturi/proxies/`, keyed by `content_hash` (fast
+  `$XDG_CACHE_HOME/frametane/proxies/`, keyed by `content_hash` (fast
   fingerprint: canonical path + size + mtime) + quality (low 640px, medium
   960px, high 1920px; one file per quality). Toggle in the Playback menu and
   in Settings > Playback (quality), off by default; export always uses the
@@ -302,7 +306,7 @@ pipeline's alpha blending; the other 14 modes copy the stack composed so far
   to the effect, `vv_audio::levels`), cut into segments at the edit points
   of its input, each keyed by its content in its own time; the segments are
   rendered from the files like the export (`measure_level`), never from the
-  preview's buffers, cached in memory and in `$XDG_CACHE_HOME/venturi/levels`,
+  preview's buffers, cached in memory and in `$XDG_CACHE_HOME/frametane/levels`,
   and merged. An edit measures again only the segments it touches, a ripple
   none. In the preview the level worker of `mix_buffers.rs` measures them;
   until a level is ready the last one keeps playing.
@@ -392,7 +396,7 @@ Usage: [docs/MCP.md](docs/MCP.md).
 ## Cargo workspace layout
 
 ```
-venturi/
+frametane/
   crates/
     vv-core/     # data model, commands, undo/redo, RON persistence
     vv-media/    # probe, decode, frame cache, proxy, waveform, encode
@@ -444,6 +448,17 @@ Done:
   (`CompositeCommand`, so a single undo).
 - Clips with an fps different from the timeline's conformed on insertion
   (`Clip::rate`), in preview and in export.
+- Frame rate and resolution of a timeline changed at any time
+  (`vv_core::SetTimelineFormat`): clips, keyframes, transitions, markers and
+  the compound clips of the same rate keep their seconds, and one undo gives
+  back the exact old edit. An export at another rate composes a copy of the
+  project changed the same way, and mixes the sound from the original.
+- Project manager before the editor (`vv-app/src/project_manager.rs`): the
+  pictures of the recent projects are composed in the background and kept in
+  the cache (`project_posters.rs`).
+- Autosave (`vv-session/src/recovery.rs`): unsaved work is written by a thread
+  to `recovery/` in the data folder, under a lock its session holds. A copy
+  nobody locks was left by a crash, and is offered back.
 - Text clips (`ClipSource::Text`): font, style, colour, alignment and
   background from the properties panel; their shadow is the Drop Shadow
   filter, which the title section toggles.

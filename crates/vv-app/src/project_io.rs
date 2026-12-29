@@ -4,7 +4,7 @@
 use super::*;
 use std::sync::Arc;
 
-fn persistence_error_text(e: &vv_core::PersistenceError) -> String {
+pub(crate) fn persistence_error_text(e: &vv_core::PersistenceError) -> String {
     match e {
         vv_core::PersistenceError::AlreadyOpen => t!("project.already_open").into_owned(),
         e => e.to_string(),
@@ -35,6 +35,7 @@ pub(crate) enum ProjectSwitch {
     New,
     Open,
     OpenPath(PathBuf),
+    Manager,
     Quit,
 }
 
@@ -55,6 +56,7 @@ pub(crate) enum DialogKind {
     RelinkMedia(Vec<MediaId>),
     RelinkLibraryAsset(String),
     RecordingFolder,
+    ProjectFolder,
     CacheFolder(&'static str),
 }
 
@@ -345,6 +347,11 @@ impl VenturiApp {
                 self.settings.recording_dir = Some(path);
                 self.persist_settings();
             }
+            (DialogKind::ProjectFolder, DialogOutcome::File(Some(path))) => {
+                if let Some(manager) = &mut self.project_manager {
+                    manager.set_folder(path);
+                }
+            }
             (DialogKind::CacheFolder(name), DialogOutcome::File(Some(path))) => {
                 self.set_cache_dir(name, Some(path));
             }
@@ -537,10 +544,14 @@ impl VenturiApp {
 
     pub(crate) fn sync_window_title(&mut self, ctx: &egui::Context) {
         let title = format!(
-            "{}{} — Venturi",
+            "{}{} — {APP_NAME}",
             self.project_label(),
             if self.has_unsaved_changes() { "*" } else { "" },
         );
+        let title = match self.project_manager {
+            Some(_) => APP_NAME.to_owned(),
+            None => title,
+        };
         if title != self.window_title {
             self.window_title = title.clone();
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
@@ -571,6 +582,10 @@ impl VenturiApp {
             ProjectSwitch::New => self.new_project(),
             ProjectSwitch::Open => self.open_project_dialog(),
             ProjectSwitch::OpenPath(path) => self.load_project_from(path),
+            ProjectSwitch::Manager => {
+                self.new_project();
+                self.open_project_manager();
+            }
             ProjectSwitch::Quit => self.quit_confirmed = true,
         }
     }
@@ -769,6 +784,7 @@ impl VenturiApp {
     pub(crate) fn load_project_from(&mut self, path: PathBuf) {
         match self.session.open(&path) {
             Ok(()) => {
+                self.recovery_offer = project_manager::recovery_of(&path);
                 self.remember_recent_project(path);
                 self.reset_for_replaced_project();
             }

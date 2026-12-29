@@ -89,6 +89,7 @@ pub enum CommandLabel {
     NewTimeline,
     DuplicateTimeline,
     RenameTimeline,
+    TimelineFormat,
     NewFolder,
     RenameFolder,
     MoveToFolder,

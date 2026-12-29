@@ -82,14 +82,14 @@ mod webgpu {
         library_in(&dir, name)
     }
 
-    /// `../lib/venturi`: the layout of the installs and, for `target/lib`,
+    /// `../lib/frametane`: the layout of the installs and, for `target/lib`,
     /// of the cargo builds, whose examples and tests are a folder deeper.
     pub fn default_dir(exe: &Path) -> PathBuf {
         let mut dir = exe.parent().unwrap_or(Path::new("."));
         if dir.ends_with("examples") || dir.ends_with("deps") {
             dir = dir.parent().unwrap_or(dir);
         }
-        dir.join("../lib/venturi")
+        dir.join("../lib/frametane")
     }
 
     pub fn library_in(dir: &Path, name: &str) -> Result<PathBuf, String> {

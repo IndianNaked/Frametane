@@ -25,7 +25,7 @@ struct Held {
 
 impl Drop for Held {
     fn drop(&mut self) {
-        // Still locked here: no other Venturi can be relying on this file.
+        // Still locked here: no other Frametane can be relying on this file.
         if is_lock_file(&self.file, &self.lock_path) {
             let _ = std::fs::remove_file(&self.lock_path);
         }
@@ -83,6 +83,31 @@ impl ProjectLock {
         }
         Ok(None)
     }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum RenameError {
+    #[error("there is already a file with that name")]
+    Exists,
+    #[error(transparent)]
+    Project(#[from] PersistenceError),
+}
+
+/// Gives the project file `path` another name in its folder. Fails if it is
+/// open somewhere.
+pub fn rename_project(path: &Path, name: &str) -> Result<PathBuf, RenameError> {
+    let new = path.with_file_name(format!("{name}.vvproj"));
+    if new == path {
+        return Ok(new);
+    }
+    // On Windows a name that only changes case leads to the same file.
+    let same = matches!((new.canonicalize(), path.canonicalize()), (Ok(a), Ok(b)) if a == b);
+    if new.exists() && !same {
+        return Err(RenameError::Exists);
+    }
+    let _old = ProjectLock::acquire(path, &ProjectLock::default())?;
+    std::fs::rename(path, &new).map_err(PersistenceError::from)?;
+    Ok(new)
 }
 
 /// `path` without symlinks, even if the file does not exist yet.

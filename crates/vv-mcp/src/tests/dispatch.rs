@@ -366,3 +366,28 @@ fn a_merged_otio_import_is_reported_before_the_project_can_be_replaced() {
     assert!(result.unwrap().is_ok());
     assert_eq!(session.project.timelines.len(), 1);
 }
+
+#[test]
+fn the_format_of_a_timeline_changes_as_one_undo_step() {
+    let mut session = Session::default();
+    let id = ok(&mut session, ToolCall::CreateTimeline(create("T")))["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let set = |fps, resolution| {
+        ToolCall::SetTimelineFormat(SetTimelineFormatArgs {
+            timeline_id: id.clone(),
+            fps,
+            resolution,
+        })
+    };
+    ok(&mut session, set(Some([120, 1]), None));
+    let format =
+        |session: &Session| TimelineFormat::of(session.project.timelines.values().next().unwrap());
+    assert_eq!(format(&session).fps, Rational::new(120, 1));
+    assert_eq!(format(&session).resolution, (1920, 1080));
+    session.history.undo(&mut session.project);
+    assert_eq!(format(&session).fps, Rational::new(25, 1));
+    assert!(error(&mut session, set(Some([0, 1]), None)).contains("1 to 1000"));
+    assert!(error(&mut session, set(None, Some([1921, 1080]))).contains("even"));
+}

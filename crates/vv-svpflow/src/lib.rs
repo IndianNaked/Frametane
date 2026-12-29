@@ -2,7 +2,7 @@
 //! along their motion and blended back down, in one GPU pass.
 //!
 //! The libraries are loaded at run time from the program's folder, so
-//! Venturi starts without them and only motion blur is missing.
+//! Frametane starts without them and only motion blur is missing.
 
 mod ffi;
 
@@ -12,7 +12,7 @@ use std::ptr::null_mut;
 use std::sync::{Arc, OnceLock};
 
 /// Overrides the folder the libraries are loaded from.
-pub const DIR_ENV: &str = "VENTURI_SVPFLOW_DIR";
+pub const DIR_ENV: &str = "FRAMETANE_SVPFLOW_DIR";
 
 struct Library {
     api: ffi::Api,
@@ -42,7 +42,7 @@ fn library() -> Result<&'static Library, String> {
     static LIBRARY: OnceLock<Result<Library, String>> = OnceLock::new();
     LIBRARY
         .get_or_init(|| {
-            let dir = folder().ok_or("Open-SVPFlow is not installed next to Venturi")?;
+            let dir = folder().ok_or("Open-SVPFlow is not installed next to Frametane")?;
             let path = dir.join(libloading::library_filename("open_svpflow"));
             // SAFETY: Open-SVPFlow's own library, whose initializers do nothing.
             let api = unsafe {

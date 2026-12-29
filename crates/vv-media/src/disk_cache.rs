@@ -1,4 +1,4 @@
-//! The caches on disk: `$XDG_CACHE_HOME/venturi/<name>` unless the user
+//! The caches on disk: `$XDG_CACHE_HOME/frametane/<name>` unless the user
 //! moved one to a folder of their choice. The speech models live there too,
 //! but are managed with the transcription languages.
 
@@ -14,12 +14,11 @@ const MARKER: &str = ".venturi-cache";
 
 static CUSTOM_DIRS: RwLock<BTreeMap<String, PathBuf>> = RwLock::new(BTreeMap::new());
 
-/// `venturi/<name>` in the user's cache folder, or in the system temp dir
+/// `frametane/<name>` in the user's cache folder, or in the system temp dir
 /// without one.
 pub fn default_dir(name: &str) -> PathBuf {
-    vv_core::dirs::cache()
-        .unwrap_or_else(std::env::temp_dir)
-        .join("venturi")
+    vv_core::dirs::app_cache()
+        .unwrap_or_else(|| std::env::temp_dir().join(vv_core::dirs::APP))
         .join(name)
 }
 

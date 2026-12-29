@@ -1,4 +1,4 @@
-//! Model Context Protocol server for Venturi. The tool logic runs on a
+//! Model Context Protocol server for Frametane. The tool logic runs on a
 //! `vv_session::Session` owned by a host (headless, or the GUI); the MCP
 //! transport only sends it `ToolCall`s through a `McpHandle`.
 

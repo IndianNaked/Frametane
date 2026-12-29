@@ -1,4 +1,4 @@
-//! User library shared by all projects, in `$XDG_DATA_HOME/venturi/library`:
+//! User library shared by all projects, in `$XDG_DATA_HOME/frametane/library`:
 //! assets (pool items, their files copied in) and attribute presets, one
 //! JSON file each so they can be synced or handed around one by one, and the
 //! folders the assets are sorted in.
@@ -125,7 +125,7 @@ pub(crate) struct Library {
 
 impl Library {
     pub fn default_root() -> Option<PathBuf> {
-        Some(vv_core::dirs::data()?.join("venturi").join("library"))
+        Some(vv_core::dirs::app_data()?.join("library"))
     }
 
     /// Unreadable entries are skipped with a message, never fatal.
@@ -714,7 +714,7 @@ fn json_files(dir: &Path) -> impl Iterator<Item = (String, String)> {
         })
 }
 
-/// Entries written by a newer Venturi are skipped, not misread.
+/// Entries written by a newer Frametane are skipped, not misread.
 fn parse<T: serde::de::DeserializeOwned>(id: &str, text: &str) -> Option<T> {
     #[derive(Deserialize)]
     struct Versioned {

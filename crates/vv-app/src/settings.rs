@@ -1,5 +1,5 @@
 //! User settings of the program (not of the project), saved in
-//! `~/.config/venturi/settings.json`.
+//! `~/.config/frametane/settings.json`.
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -562,7 +562,10 @@ impl Keymap {
     }
 }
 
-const MAX_RECENT_PROJECTS: usize = 10;
+const MAX_RECENT_PROJECTS: usize = 200;
+
+/// The intervals to choose from, in seconds.
+pub const AUTOSAVE_SECS: [u32; 5] = [15, 30, 60, 120, 300];
 
 /// How the transcript shows where playback is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -662,6 +665,12 @@ pub struct Settings {
     pub intel_experimental_decode: bool,
     /// Recently opened projects, most recent first.
     pub recent_projects: Vec<PathBuf>,
+    /// Where new projects go; `None` is `project_manager::default_folder`.
+    pub projects_dir: Option<PathBuf>,
+    /// How often unsaved work is copied for a recovery; `None` is never.
+    pub autosave_secs: Option<u32>,
+    /// At the same interval, also save the project itself.
+    pub autosave_project: bool,
     pub panels: PanelLayout,
     /// Saved by the user, in the order they were first saved.
     pub compressor_presets: Vec<Preset<vv_core::MultibandCompressor>>,
@@ -756,6 +765,9 @@ impl Default for Settings {
             hw_decode_budget_bytes: None,
             intel_experimental_decode: false,
             recent_projects: Vec::new(),
+            projects_dir: None,
+            autosave_secs: Some(30),
+            autosave_project: false,
             panels: PanelLayout::default(),
             compressor_presets: Vec::new(),
             eq_presets: Vec::new(),
@@ -846,6 +858,13 @@ struct SettingsFile {
     intel_experimental_decode: bool,
     #[serde(default)]
     recent_projects: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    projects_dir: Option<PathBuf>,
+    /// 0 is never.
+    #[serde(default)]
+    autosave_secs: Option<u32>,
+    #[serde(default)]
+    autosave_project: bool,
     #[serde(default)]
     panels: PanelLayoutFile,
     /// One by one: a preset that no longer reads is dropped alone, not
@@ -997,11 +1016,7 @@ impl Settings {
     }
 
     pub fn default_path() -> Option<PathBuf> {
-        Some(
-            vv_core::dirs::config()?
-                .join("venturi")
-                .join("settings.json"),
-        )
+        Some(vv_core::dirs::app_config()?.join("settings.json"))
     }
 
     /// Missing or unreadable file = default settings; actions absent from
@@ -1061,6 +1076,11 @@ impl Settings {
             file.hw_decode_budget_mb.map(|mb| mb as usize * 1_000_000);
         settings.intel_experimental_decode = file.intel_experimental_decode;
         settings.recent_projects = file.recent_projects;
+        settings.projects_dir = file.projects_dir;
+        if let Some(secs) = file.autosave_secs {
+            settings.autosave_secs = (secs > 0).then_some(secs);
+        }
+        settings.autosave_project = file.autosave_project;
         settings.input_device = file.input_device;
         settings.recording_format = file
             .recording_format
@@ -1184,6 +1204,9 @@ impl Settings {
                 .map(|bytes| (bytes / 1_000_000) as u32),
             intel_experimental_decode: self.intel_experimental_decode,
             recent_projects: self.recent_projects.clone(),
+            projects_dir: self.projects_dir.clone(),
+            autosave_secs: Some(self.autosave_secs.unwrap_or(0)),
+            autosave_project: self.autosave_project,
             panels: PanelLayoutFile {
                 media_pool_open: Some(self.panels.media_pool_open),
                 effects_open: Some(self.panels.effects_open),

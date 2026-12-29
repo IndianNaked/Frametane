@@ -2,7 +2,7 @@
 """Exports the graph of the transcription model, without its weights:
 crates/vv-transcribe/model/xlsr-53-italian.onnx.
 
-The weights (1.2 GB) are not in the repository: Venturi downloads the
+The weights (1.2 GB) are not in the repository: Frametane downloads the
 model's model.safetensors from Hugging Face and rebuilds every initializer
 left empty here from the recipe in its doc_string: `name`, `transpose(name)`
 or `weight_norm(g,v)`, names of tensors in the file. The export folds

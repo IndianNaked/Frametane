@@ -358,6 +358,8 @@ fn an_agent_export_shows_in_the_progress_window() {
             path: dir.join("out.mp4").display().to_string(),
             range: Some([0, 5]),
             scale_percent: Some(10),
+            resolution: None,
+            fps: None,
             audio: false,
         }),
     )

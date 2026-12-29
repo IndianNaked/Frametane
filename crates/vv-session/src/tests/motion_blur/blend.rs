@@ -35,3 +35,36 @@ fn blending_averages_and_keeps_a_flat_picture() {
     let flat = blend(&[(gray(77), 0.3), (gray(77), 0.7)], 2.2);
     assert_eq!(flat.y, [77; 8]);
 }
+
+#[test]
+fn every_frame_of_fast_footage_counts_the_same_on_a_slower_timeline() {
+    let blur = MotionBlur {
+        weighting: vv_core::BlurWeighting::Equal,
+        ..MotionBlur::default()
+    };
+    for (footage, timeline) in [
+        (120, 60),
+        (144, 60),
+        (240, 60),
+        (240, 30),
+        (480, 60),
+        (240, 24),
+    ] {
+        let per_frame = f64::from(footage) / f64::from(timeline);
+        for frame in [100, 101, 102] {
+            let shares = exposure(&blur, Rational::new(timeline, footage), frame);
+            let context = format!("{footage} fps at {timeline}, frame {frame}: {shares:?}");
+            assert!(shares.windows(2).all(|w| w[1].0 == w[0].0 + 1), "{context}");
+            let inside = &shares[1..shares.len() - 1];
+            assert!(
+                inside
+                    .iter()
+                    .all(|s| (s.1 - 1.0 / per_frame).abs() < 0.08 / per_frame),
+                "{context}"
+            );
+            assert!((shares.iter().map(|s| s.1).sum::<f64>() - 1.0).abs() < 1e-6);
+            let middle: f64 = shares.iter().map(|s| s.0 as f64 * s.1).sum();
+            assert!((middle - frame as f64 * per_frame).abs() < 0.1, "{context}");
+        }
+    }
+}

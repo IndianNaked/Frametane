@@ -22,8 +22,8 @@ if [ -z "$PREFIX" ]; then
     if [ "$(id -u)" -eq 0 ]; then PREFIX=/usr/local; else PREFIX="$HOME/.local"; fi
 fi
 
-BIN="$PREFIX/bin/venturi"
-DESKTOP="$PREFIX/share/applications/venturi.desktop"
+BIN="$PREFIX/bin/frametane"
+DESKTOP="$PREFIX/share/applications/frametane.desktop"
 ICONS="$PREFIX/share/icons/hicolor"
 MIME="$PREFIX/share/mime"
 
@@ -38,10 +38,10 @@ refresh_caches() {
 }
 
 if [ "$UNINSTALL" -eq 1 ]; then
-    rm -f "$PREFIX/bin/vv-app" "$BIN" "$DESKTOP" "$MIME/packages/venturi.xml" \
+    rm -f "$PREFIX/bin/vv-app" "$BIN" "$DESKTOP" "$MIME/packages/frametane.xml" \
         "$PREFIX/lib/libwebgpu_dawn.so"
-    rm -rf "$PREFIX/lib/venturi"
-    for icon in "$ICONS"/*/apps/venturi.{png,svg}; do
+    rm -rf "$PREFIX/lib/frametane"
+    for icon in "$ICONS"/*/apps/frametane.{png,svg}; do
         rm -f -- "$icon"
     done
     refresh_caches
@@ -62,8 +62,8 @@ fi
 
 # Before the binary: if the download fails, the installed version still works.
 if [ "$(uname -m)" = "x86_64" ]; then
-    scripts/fetch-onnxruntime.sh "$TARGET_DIR/lib/venturi"
-    install -Dm644 -t "$PREFIX/lib/venturi" "$TARGET_DIR"/lib/venturi/*
+    scripts/fetch-onnxruntime.sh "$TARGET_DIR/lib/frametane"
+    install -Dm644 -t "$PREFIX/lib/frametane" "$TARGET_DIR"/lib/frametane/*
 fi
 install -Dm755 "$TARGET_DIR/release/vv-app" "$BIN"
 LEGACY_REPLACED=0
@@ -73,15 +73,15 @@ if [ -e "$PREFIX/bin/vv-app" ]; then
 fi
 mkdir -p "$(dirname "$DESKTOP")"
 source scripts/linux-desktop.sh
-write_desktop_entry packaging/appimage/venturi.desktop "$BIN" > "$DESKTOP"
+write_desktop_entry packaging/appimage/frametane.desktop "$BIN" > "$DESKTOP"
 chmod 644 "$DESKTOP"
-install -Dm644 packaging/venturi-mime.xml "$MIME/packages/venturi.xml"
+install -Dm644 packaging/frametane-mime.xml "$MIME/packages/frametane.xml"
 
 # The icon file name must match the Icon= key of the .desktop.
 for dir in media/icons/linux/hicolor/*/apps; do
     size="$(basename "$(dirname "$dir")")"
-    for f in "$dir"/venturi-video.*; do
-        install -Dm644 "$f" "$ICONS/$size/apps/venturi.${f##*.}"
+    for f in "$dir"/frametane.*; do
+        install -Dm644 "$f" "$ICONS/$size/apps/frametane.${f##*.}"
     done
 done
 
@@ -93,6 +93,6 @@ case ":$PATH:" in
     *) echo "note: $PREFIX/bin is not in PATH" ;;
 esac
 if [ "$LEGACY_REPLACED" -eq 1 ]; then
-    echo "note: the command is now venturi, $PREFIX/bin/vv-app was removed;"
+    echo "note: the command is now frametane, $PREFIX/bin/vv-app was removed;"
     echo "      point MCP configs at \"$BIN mcp\" (see docs/MCP.md)"
 fi

@@ -218,9 +218,9 @@ pub fn device_name() -> Option<&'static str> {
     vv_svpflow::gpus().first().map(|gpu| gpu.name.as_str())
 }
 
-/// `VENTURI_BLUR_DEVICE=cpu`, to compare or to work around a driver.
+/// `FRAMETANE_BLUR_DEVICE=cpu`, to compare or to work around a driver.
 pub(crate) fn cpu_only() -> bool {
-    std::env::var("VENTURI_BLUR_DEVICE").is_ok_and(|d| d.eq_ignore_ascii_case("cpu"))
+    std::env::var("FRAMETANE_BLUR_DEVICE").is_ok_and(|d| d.eq_ignore_ascii_case("cpu"))
 }
 
 /// Lists the jobs of a timeline frame by composing it without any picture:

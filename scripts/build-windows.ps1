@@ -1,4 +1,4 @@
-# Builds the Windows release: target\windows\Venturi-<version>-windows-x64,
+# Builds the Windows release: target\windows\Frametane-<version>-windows-x64,
 # a folder that runs from anywhere, and the same as a .zip.
 # Rust, the crates (Cargo.lock) and FFmpeg (setup-windows.ps1) are pinned.
 #
@@ -29,20 +29,20 @@ try {
 }
 
 $Version = [regex]::Match((Get-Content (Join-Path $Root 'Cargo.toml') -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
-$Name = "Venturi-$Version-windows-x64"
+$Name = "Frametane-$Version-windows-x64"
 $Out = Join-Path $Root 'target\windows'
 $Dist = Join-Path $Out $Name
 if (Test-Path $Dist) { Remove-Item -Recurse -Force $Dist }
 New-Item -ItemType Directory -Force $Dist | Out-Null
 
-$Exe = Join-Path $Dist 'venturi.exe'
+$Exe = Join-Path $Dist 'frametane.exe'
 Copy-Item (Join-Path $Root "target\$Profile\vv-app.exe") $Exe
 Assert-NoLocalPaths $Exe
 Copy-Item (Join-Path $env:FFMPEG_DIR 'bin\*.dll') $Dist
 Copy-Item (Join-Path $Root 'LICENSE') (Join-Path $Dist 'LICENSE.txt')
 Copy-Item (Join-Path $env:FFMPEG_DIR 'LICENSE') (Join-Path $Dist 'LICENSE-FFmpeg.txt')
-Copy-Item (Join-Path $env:VENTURI_SVPFLOW_DIR '*.dll') $Dist
-Copy-Item (Join-Path $env:VENTURI_SVPFLOW_DIR 'LICENSE') (Join-Path $Dist 'LICENSE-Open-SVPFlow.txt')
+Copy-Item (Join-Path $env:FRAMETANE_SVPFLOW_DIR '*.dll') $Dist
+Copy-Item (Join-Path $env:FRAMETANE_SVPFLOW_DIR 'LICENSE') (Join-Path $Dist 'LICENSE-Open-SVPFlow.txt')
 
 # The C++ runtime beside the executable: a clean Windows does not have it.
 $VsWhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
@@ -78,4 +78,4 @@ if (Test-Path $Zip) { Remove-Item $Zip }
 Compress-Archive -Path $Dist -DestinationPath $Zip
 Write-Host "$Dist"
 Write-Host "$Zip"
-Write-Host "venturi.exe SHA-256: $((Get-FileHash $Exe).Hash.ToLower())"
+Write-Host "frametane.exe SHA-256: $((Get-FileHash $Exe).Hash.ToLower())"

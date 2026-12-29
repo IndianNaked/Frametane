@@ -17,7 +17,7 @@ ARCH="$(uname -m)"
 TARGET_DIR="$(realpath -m "${CARGO_TARGET_DIR:-target}")"
 FFMPEG_PREFIX="$TARGET_DIR/ffmpeg-shared"
 APPDIR="$TARGET_DIR/appimage/AppDir"
-OUT="$TARGET_DIR/appimage/Venturi-$ARCH.AppImage"
+OUT="$TARGET_DIR/appimage/Frametane-$ARCH.AppImage"
 
 scripts/build-ffmpeg.sh "$FFMPEG_PREFIX"
 
@@ -53,27 +53,27 @@ mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib"
 cp "$TARGET_DIR/release/vv-app" "$APPDIR/usr/bin/"
 cp -a "$FFMPEG_PREFIX"/lib/*.so.* "$APPDIR/usr/lib/"
 if [ "$ARCH" = "x86_64" ]; then
-    scripts/fetch-onnxruntime.sh "$TARGET_DIR/lib/venturi"
-    cp -r "$TARGET_DIR/lib/venturi" "$APPDIR/usr/lib/"
+    scripts/fetch-onnxruntime.sh "$TARGET_DIR/lib/frametane"
+    cp -r "$TARGET_DIR/lib/frametane" "$APPDIR/usr/lib/"
 fi
-cp packaging/appimage/venturi.desktop "$APPDIR/"
+cp packaging/appimage/frametane.desktop "$APPDIR/"
 mkdir -p "$APPDIR/usr/share/applications"
-cp packaging/appimage/venturi.desktop "$APPDIR/usr/share/applications/"
+cp packaging/appimage/frametane.desktop "$APPDIR/usr/share/applications/"
 # Read by the AppImage integrators (Gear Lever, appimaged…) to register .vvproj.
 mkdir -p "$APPDIR/usr/share/mime/packages"
-cp packaging/venturi-mime.xml "$APPDIR/usr/share/mime/packages/venturi.xml"
+cp packaging/frametane-mime.xml "$APPDIR/usr/share/mime/packages/frametane.xml"
 
 # The icon file names must match the Icon= key of the .desktop.
-cp media/icons/svg/vv-icon.svg "$APPDIR/venturi.svg"
+cp media/icons/svg/frametane.svg "$APPDIR/frametane.svg"
 for dir in media/icons/linux/hicolor/*/apps; do
     size="$(basename "$(dirname "$dir")")"
     dest="$APPDIR/usr/share/icons/hicolor/$size/apps"
     mkdir -p "$dest"
-    for f in "$dir"/venturi-video.*; do
-        cp "$f" "$dest/venturi.${f##*.}"
+    for f in "$dir"/frametane.*; do
+        cp "$f" "$dest/frametane.${f##*.}"
     done
 done
-cp media/icons/png/vv-icon-256.png "$APPDIR/.DirIcon"
+cp media/icons/png/frametane-256.png "$APPDIR/.DirIcon"
 ln -s usr/bin/vv-app "$APPDIR/AppRun"
 
 # The rpath must be set here, not via a cargo link-arg: the arguments after
@@ -107,7 +107,7 @@ done
 # The GPU drivers belong to the system: FFmpeg must load them with dlopen,
 # or the AppImage would not start where they are missing.
 for so in $(patchelf --print-needed "$APPDIR/usr/bin/vv-app" "$APPDIR"/usr/lib/*.so.* \
-    $(find "$APPDIR/usr/lib/venturi" -name '*.so' 2>/dev/null)); do
+    $(find "$APPDIR/usr/lib/frametane" -name '*.so' 2>/dev/null)); do
     case "$so" in
         libva*|libcuda*|libnvcuvid*|libvulkan*|libdrm*)
             echo "GPU driver library linked instead of loaded at run time: $so" >&2
@@ -126,7 +126,7 @@ if [ "$ARCH" = "x86_64" ]; then
     fi
     for name in onnxruntime onnxruntime_providers_webgpu; do
         "${OLD_CPU[@]}" "$(command -v python3)" -c 'import ctypes, sys; ctypes.CDLL(sys.argv[1])' \
-            "$APPDIR/usr/lib/venturi/lib$name.so"
+            "$APPDIR/usr/lib/frametane/lib$name.so"
     done
 fi
 
@@ -137,7 +137,7 @@ if [ ! -x "$TOOL" ]; then
     chmod +x "$TOOL"
 fi
 # No FUSE in containers: appimagetool extracts itself.
-UPDATE_INFO="gh-releases-zsync|VenturiVideo|Venturi|latest|Venturi-$ARCH.AppImage.zsync"
+UPDATE_INFO="gh-releases-zsync|VenturiVideo|Venturi|latest|Frametane-$ARCH.AppImage.zsync"
 (
     # appimagetool writes the .zsync sidecar in its working directory.
     cd "$(dirname "$OUT")"

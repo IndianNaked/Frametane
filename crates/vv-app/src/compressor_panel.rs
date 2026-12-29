@@ -351,9 +351,12 @@ pub(crate) fn preset_bar<P: Clone + PartialEq>(
                 }
                 for (index, preset) in presets.iter().enumerate() {
                     ui.horizontal(|ui| {
-                        let delete_button = ui
-                            .small_button("×")
-                            .on_hover_text(t!("mixer.preset_delete"));
+                        let delete_button = crate::icons::icon_button(
+                            ui,
+                            crate::icons::Icon::Remove,
+                            false,
+                            t!("mixer.preset_delete"),
+                        );
                         if delete_button.clicked() {
                             delete = Some(index);
                         }

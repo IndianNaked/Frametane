@@ -12,6 +12,7 @@ pub mod otio;
 pub mod persistence;
 pub mod pool;
 mod stable_hash;
+pub mod timeline_format;
 
 pub use command::{
     AddAudioEffect, AddTrack, Command, CommandLabel, CompositeCommand, CompoundPlan, FadeEdge,
@@ -40,6 +41,7 @@ pub use pool::{
     AddEntities, DeleteFolder, MoveFolder, RenameFolder, RenameTimeline, SetMediaFolder,
 };
 pub use stable_hash::{StableHasher, stable_hash};
+pub use timeline_format::{SetTimelineFormat, TimelineFormat};
 
 #[cfg(test)]
 #[path = "tests/test_support.rs"]

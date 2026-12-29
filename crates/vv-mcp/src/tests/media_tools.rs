@@ -291,6 +291,8 @@ fn export_runs_in_the_background_and_reports_its_state() {
             path: path.display().to_string(),
             range: None,
             scale_percent: Some(10),
+            resolution: None,
+            fps: None,
             audio: false,
         })
     };

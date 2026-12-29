@@ -1397,10 +1397,13 @@ pub(crate) fn search_field(ui: &mut egui::Ui, search: &mut String, salt: &str) -
         egui::Layout::right_to_left(egui::Align::Center),
         |ui| {
             if !search.is_empty()
-                && ui
-                    .small_button("×")
-                    .on_hover_text(t!("pool.search_clear"))
-                    .clicked()
+                && crate::icons::icon_button(
+                    ui,
+                    crate::icons::Icon::Remove,
+                    false,
+                    t!("pool.search_clear"),
+                )
+                .clicked()
             {
                 search.clear();
             }

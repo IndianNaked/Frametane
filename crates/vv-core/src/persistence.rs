@@ -17,7 +17,7 @@ pub enum PersistenceError {
     Ron(#[from] ron::Error),
     #[error("RON error: {0}")]
     RonParse(#[from] ron::error::SpannedError),
-    #[error("the project is already open in another Venturi")]
+    #[error("the project is already open in another Frametane")]
     AlreadyOpen,
 }
 

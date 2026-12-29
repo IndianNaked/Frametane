@@ -1,6 +1,6 @@
 /target
-.venturi/proxies/
-.venturi/waveforms/
+.frametane/proxies/
+.frametane/waveforms/
 *.vvproj.bak
 /container/shots/
 /CLAUDE.local.md

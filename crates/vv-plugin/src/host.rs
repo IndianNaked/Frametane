@@ -36,7 +36,7 @@ impl IHostApplicationTrait for HostApp {
         // SAFETY: non-null out-parameter of the documented size.
         let name = unsafe { &mut *name };
         name.fill(0);
-        for (d, s) in name.iter_mut().zip("Venturi".encode_utf16()) {
+        for (d, s) in name.iter_mut().zip("Frametane".encode_utf16()) {
             *d = s;
         }
         kResultOk

@@ -8,7 +8,10 @@ use std::sync::{Arc, OnceLock, RwLock, mpsc};
 
 use serde_json::json;
 use vv_core::edit::ClipRef;
-use vv_core::{Clip, ClipSource, FrameIdx, MediaId, ProcessingPrecision, Project, TimelineId};
+use vv_core::{
+    Clip, ClipSource, FrameIdx, MediaId, ProcessingPrecision, Project, Rational, TimelineFormat,
+    TimelineId, convert_frames,
+};
 use vv_session::Session;
 use vv_session::analysis::{FLOOR_DB, Level};
 use vv_session::export::{ExportError, ExportSettings};
@@ -1177,7 +1180,7 @@ fn transcript_language(
         None => default_language().map(Some).ok_or_else(|| {
             format!(
                 "no transcription language is installed: pass `language` (one of {}) to \
-                 download it (1.2 GB), or install one in Venturi's settings",
+                 download it (1.2 GB), or install one in Frametane's settings",
                 language_codes()
             )
         }),
@@ -1248,13 +1251,24 @@ pub(crate) fn export(session: &mut Session, args: ExportArgs) -> ToolResult {
     }
     let mut settings = ExportSettings::preferred(path);
     settings.scale_percent = scale;
+    settings.custom_size = args.resolution.map(|[width, height]| (width, height));
+    let format = TimelineFormat::of(&session.project.timelines[timeline]);
+    if !settings.valid_output_size(format.resolution) {
+        return Err(ToolError("invalid output resolution".into()));
+    }
+    settings.fps = args.fps.map(|[num, den]| Rational::new(num, den));
+    let fps = settings.fps.unwrap_or(format.fps);
+    if settings.fps.is_some() && !(TimelineFormat { fps, ..format }).has_valid_fps() {
+        return Err(ToolError("fps goes from 1 to 1000".into()));
+    }
     if !args.audio {
         settings.audio = None;
     }
     if session.export_waits_for_scan(timeline, settings.audio.is_some()) {
         return Err(ToolError("plugins are being scanned, retry shortly".into()));
     }
-    let total = range.end - range.start;
+    let converted = |frame| convert_frames(frame, format.fps, fps);
+    let total = converted(range.end) - converted(range.start);
     let (job, _) = session
         .export(timeline, settings, range)
         .ok_or_else(|| ToolError("another export is running".into()))?;
@@ -1280,8 +1294,9 @@ pub(crate) fn export_status(session: &Session, args: JobArgs) -> ToolResult {
     let state = match (&p.error, p.done) {
         (Some(ExportError::Cancelled), _) => "cancelled",
         (Some(_), _) => "failed",
-        (None, true) => "done",
-        (None, false) => "running",
+        // Until `tick` collects it no other export can start.
+        (None, true) if session.running_export() != Some(job) => "done",
+        (None, _) => "running",
     };
     Ok(ToolOutput::json(json!({
         "state": state,

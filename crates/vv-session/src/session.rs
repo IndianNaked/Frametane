@@ -182,6 +182,20 @@ impl Session {
         Ok(())
     }
 
+    /// Opens the copy of unsaved work, as unsaved changes of its project. If
+    /// another session has that project, as a project never saved.
+    pub fn recover(&mut self, copy: &crate::recovery::Recovered) -> Result<(), PersistenceError> {
+        let project = vv_core::load_project(&copy.file)?;
+        let file = copy
+            .project
+            .clone()
+            .and_then(|path| Some((path.clone(), self.lock_project(&path).ok()?)));
+        self.replace_project(project, file);
+        // Not a generation the history can reach.
+        self.saved_generation = u64::MAX;
+        Ok(())
+    }
+
     pub fn new_project(&mut self) {
         self.replace_project(Project::default(), None);
     }

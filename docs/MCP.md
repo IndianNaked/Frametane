@@ -1,13 +1,13 @@
-# Driving Venturi from an AI agent (MCP)
+# Driving Frametane from an AI agent (MCP)
 
-Venturi speaks the [Model Context Protocol](https://modelcontextprotocol.io):
+Frametane speaks the [Model Context Protocol](https://modelcontextprotocol.io):
 an agent such as Claude Code can import media, build and cut timelines, add
 titles, look at frames, measure audio and export, through the same editing
 code the UI uses. It works in two ways:
 
 - **Headless**: `vv-app mcp` runs without a window. The agent has a project
   of its own.
-- **Attached**: the agent works in the Venturi window you have open, on the
+- **Attached**: the agent works in the Frametane window you have open, on the
   project you are editing. You see every change, and you can undo it.
 
 Both speak MCP over stdin/stdout, so any MCP client can use them.
@@ -15,16 +15,16 @@ Both speak MCP over stdin/stdout, so any MCP client can use them.
 ## Setup
 
 The commands below use `vv-app`, the binary built from source. Installed by
-`install.sh` or `scripts/install-linux.sh`, the command is `venturi`
-(`~/.local/bin/venturi mcp`); the old `vv-app` there is removed, so update
+`install.sh` or `scripts/install-linux.sh`, the command is `frametane`
+(`~/.local/bin/frametane mcp`); the old `vv-app` there is removed, so update
 existing MCP configs. With a release AppImage, use the AppImage itself
-(`/path/to/Venturi-x86_64.AppImage mcp`) or, on macOS,
-`/Applications/Venturi.app/Contents/MacOS/vv-app mcp`.
+(`/path/to/Frametane-x86_64.AppImage mcp`) or, on macOS,
+`/Applications/Frametane.app/Contents/MacOS/vv-app mcp`.
 
 ### Headless
 
 ```sh
-claude mcp add venturi -- /path/to/vv-app mcp
+claude mcp add frametane -- /path/to/vv-app mcp
 ```
 
 To start from an existing project, add its path:
@@ -32,41 +32,41 @@ To start from an existing project, add its path:
 Nothing is saved automatically.
 
 A project is open in one place at a time: opening one that is open in a
-Venturi window, or saving over it, is an error. To work on it together, attach
+Frametane window, or saving over it, is an error. To work on it together, attach
 to the window. While a project is open, a hidden `.~lock.<name>#` file sits
 next to it; one left by a crash does no harm. This does not protect a project
-synced between two computers, one also open in a Venturi too old to know the
+synced between two computers, one also open in a Frametane too old to know the
 lock, or one in a folder where the lock cannot be created.
 
 In other MCP clients, the server entry looks like this:
 
 ```json
-{ "mcpServers": { "venturi": { "command": "/path/to/vv-app", "args": ["mcp"] } } }
+{ "mcpServers": { "frametane": { "command": "/path/to/vv-app", "args": ["mcp"] } } }
 ```
 
 ### Attached to the editor window
 
-1. In Venturi, turn on **Settings > Integrations > Let AI agents work in this
+1. In Frametane, turn on **Settings > Integrations > Let AI agents work in this
    window (MCP)**. It stays on across restarts. To turn it on for one run
-   only, start Venturi with `--mcp`. The Integrations section shows the
+   only, start Frametane with `--mcp`. The Integrations section shows the
    exact command to use.
 2. Register the command:
 
    ```sh
-   claude mcp add venturi -- /path/to/vv-app mcp --attach
+   claude mcp add frametane -- /path/to/vv-app mcp --attach
    ```
 
-`--attach` connects to the Venturi window that is running. With several
+`--attach` connects to the Frametane window that is running. With several
 windows open, pick one with `--pid <process id>`; the error message lists the
 candidates. While a client is connected, the toolbar shows an orange
 **● MCP**. Its tooltip shows the last tool the agent called.
 
 The window listens on a Unix socket,
-`$XDG_RUNTIME_DIR/venturi/mcp-<pid>.sock` (in the temporary folder when
+`$XDG_RUNTIME_DIR/frametane/mcp-<pid>.sock` (in the temporary folder when
 `XDG_RUNTIME_DIR` is not set), that only your user can open.
-On Windows it is a named pipe instead, `\\.\pipe\venturi-mcp-<pid>.sock`, with the
+On Windows it is a named pipe instead, `\\.\pipe\frametane-mcp-<pid>.sock`, with the
 same restriction.
-Venturi opens no network port. The Flatpak build does not support attaching
+Frametane opens no network port. The Flatpak build does not support attaching
 yet.
 
 While attached, the agent shares the window with you:
@@ -128,6 +128,7 @@ While attached, the agent shares the window with you:
 | `import_media(paths)` | Answers once every file is probed, with ids and metadata; files already in the pool are reported with their existing ids |
 | `import_otio(path, reuse_existing_media?)` | Timelines from an OpenTimelineIO file (e.g. from DaVinci Resolve) |
 | `create_timeline(name, from_media?, fps?, resolution?)` | Tracks V1 and A1. Format taken from `from_media`, or given; default 25 fps, 1920×1080 |
+| `set_timeline_format(timeline_id, fps?, resolution?)` | Changes an existing timeline. Clips, keyframes, transitions and sound keep their seconds, so every frame number changes with the fps |
 | `add_track(timeline_id, kind)` | `video` or `audio`; returns the new track's name |
 | `set_track(timeline_id, track, muted?, solo?, locked?)` | |
 
@@ -140,7 +141,7 @@ Every call below is one undo step.
 | `insert_clip(timeline_id, media_id, at, source_in?, source_out?, video_track?, audio_track?, video?, audio?)` | Overwrites what is at `at`. Puts the video on the timeline plus one linked audio clip per audio stream; the audio follows the video track's number (V2 → A2) unless `audio_track` is given, and audio tracks are created as needed |
 | `split(timeline_id, frame, clip_ids?)` | Returns the left and right id of each cut clip |
 | `delete_clips(timeline_id, clip_ids, ripple?)` | With `ripple`, the gaps close and linked clips go too |
-| `delete_ranges(timeline_id, ranges, ripple?, tracks?, media_id?)` | Removes `[start, end)` ranges, cutting clips at the edges. With `ripple`, every unlocked track closes up, so audio and video stay in sync. With `media_id` the ranges are frames of that media: Venturi finds that material wherever it is on the timeline, after any earlier cut, and reports the timeline ranges it removed |
+| `delete_ranges(timeline_id, ranges, ripple?, tracks?, media_id?)` | Removes `[start, end)` ranges, cutting clips at the edges. With `ripple`, every unlocked track closes up, so audio and video stay in sync. With `media_id` the ranges are frames of that media: Frametane finds that material wherever it is on the timeline, after any earlier cut, and reports the timeline ranges it removed |
 | `cut_words(timeline_id, remove, track?, language?, max_pause?, if_revision?)` | The tool for cleaning a recording ([Cleaning a recording](#cleaning-a-recording)): drops every item of the transcript whose middle is inside a `remove` range (`[s, e]` frames as `transcribe` returned them), puts each cut edge in quiet audio near the boundary, never inside the core of a kept word — all but its outer 0.1 s, or its middle third when very short, the margin being the transcript's timing tolerance on word bounds, less any silence at its ends — and shortens the pauses between the kept items to `max_pause` (seconds, default 0.3). Pauses are measured on the audio, not on the word bounds: only audio near the recording's noise floor and without speech is a pause, so a breath or a word's tail the transcript missed is never trimmed, and silence the word bounds stretch over is still shortened. Items listed in the result's `not_removed` stayed in the timeline (usually a word whose transcript bounds overlap a kept word with no audible gap between them). The result's `repeats` are those of the timeline after the cut, as `transcribe` lists them. One undo step, rippling every unlocked track. The audio track must be transcribed already, in the language `language` names, as `transcribe` was called |
 | `move_clips(timeline_id, moves)` | `moves`: `{clip_id, start, track?}`. Overwrites what is at the destination; linked clips must be listed too |
 | `trim_clip(timeline_id, clip_id, edge, frame)` | `edge` is `start` or `end`; the error names the allowed range |
@@ -169,7 +170,7 @@ Every call below is one undo step.
 
 | Tool | Notes |
 |---|---|
-| `export(timeline_id, path, range?, scale_percent?, audio?)` | Starts in the background and returns a `job_id`. Edits made afterwards do not affect it. One export at a time |
+| `export(timeline_id, path, range?, scale_percent?, resolution?, fps?, audio?)` | Starts in the background and returns a `job_id`. Edits made afterwards do not affect it. One export at a time |
 | `export_status(job_id)` | `running`, `done`, `failed` or `cancelled`, with frames written of the total, overall `fps` and the `stage_fps` of decode, compose and encode (each stage's own speed, without waiting on the others) |
 | `cancel_export(job_id)` | |
 
@@ -217,7 +218,7 @@ What an agent does to cut the pauses from `talk.mp4`:
    `export_status` until the state is `done`.
 
 The analysis decodes each media stream whole, once: it is kept until
-Venturi quits and shared with the editor, so a second call, or one after
+Frametane quits and shared with the editor, so a second call, or one after
 the user opened the dialog on the same media, answers at once. If the
 timeline changes while it runs, the call is refused: call it again.
 
@@ -379,7 +380,7 @@ the wrong place. Transcribe again after cutting: it answers at once.
 
 `language` is the ISO 639-1 code of the language spoken: `en`, `es`, `fr`,
 `de`, `it`, `pt`, `nl`, `pl`, `ru`, `hu` or `el`. Without it, the default
-picked in Venturi's settings (Transcript), or the only language installed.
+picked in Frametane's settings (Transcript), or the only language installed.
 A language not installed yet is downloaded first.
 
 Which engine transcribes is the Engine setting (Transcript), or the
@@ -414,13 +415,13 @@ language keeps Parakeet's times.
   margin, so words there come out whole.
 - **It is cached.** Per media file (by content), stream and language — with
   Parakeet, the one its words are placed with — in
-  `$XDG_CACHE_HOME/venturi/transcripts`, shared with the editor's
+  `$XDG_CACHE_HOME/frametane/transcripts`, shared with the editor's
   Transcript panel: what the panel shows answers at once. Asking again for a range already
   transcribed answers at once, and a range overlapping one transcribed only
   transcribes the rest. Editing the timeline transcribes nothing new: its
   words are placed again from the same cache.
 - **Cost.** Each model is downloaded once from Hugging Face, into
-  `$XDG_CACHE_HOME/venturi/models` (1.2 GB for each language's). The
+  `$XDG_CACHE_HOME/frametane/models` (1.2 GB for each language's). The
   models run on the GPU or the CPU, as the settings say (Transcript), or
   the `VV_TRANSCRIBE_DEVICE` environment variable (`gpu` or `cpu`). On the
   CPU a per-language model runs at about 5× real time on a desktop

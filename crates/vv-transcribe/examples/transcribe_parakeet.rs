@@ -29,7 +29,7 @@ fn main() -> Result<(), String> {
         Some(dir) => PathBuf::from(dir),
         None => {
             PathBuf::from(std::env::var("HOME").map_err(|_| "HOME is not set: pass the model dir")?)
-                .join(".cache/venturi/models/parakeet-tdt-0.6b-v3")
+                .join(".cache/frametane/models/parakeet-tdt-0.6b-v3")
         }
     };
     let bytes = std::fs::read(&wav).map_err(|e| e.to_string())?;

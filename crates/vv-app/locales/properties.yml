@@ -457,6 +457,10 @@ props.playhead:
   en: "Playhead: frame %{frame} (%{secs}s)"
   it: "Playhead: frame %{frame} (%{secs}s)"
 
+props.change_format:
+  en: "Change..."
+  it: "Cambia..."
+
 props.no_clip:
   en: "No clip selected."
   it: "Nessuna clip selezionata."

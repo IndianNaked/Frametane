@@ -9,7 +9,10 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use vv_core::{Clip, ClipId, FrameIdx, Project, Timeline, TimelineId};
+use vv_core::{
+    Clip, ClipId, Command, FrameIdx, Project, Rational, SetTimelineFormat, Timeline,
+    TimelineFormat, TimelineId, convert_frames,
+};
 
 use vv_audio::mixer::{PROJECT_SAMPLE_RATE, timeline_frame_to_sample};
 
@@ -45,6 +48,8 @@ pub struct ExportSettings {
     pub scale_percent: u32,
     pub custom_size: Option<(u32, u32)>,
     pub aspect: AspectMode,
+    /// `None` = the timeline's.
+    pub fps: Option<Rational>,
     pub video: vv_media::VideoSettings,
     /// `None` = export without audio.
     pub audio: Option<vv_media::AudioSettings>,
@@ -66,6 +71,7 @@ impl ExportSettings {
             scale_percent: 100,
             custom_size: None,
             aspect: AspectMode::Fit,
+            fps: None,
             video: vv_media::VideoSettings::default(),
             audio: Some(vv_media::AudioSettings::default()),
             hw_decode: Vec::new(),
@@ -682,6 +688,19 @@ pub fn export_timeline(
         .timelines
         .get(timeline_id)
         .ok_or(ExportError::TimelineNotFound)?;
+    // The sound keeps its cuts to the sample, whatever the rate of the picture.
+    let sound = (project, timeline);
+    let retimed;
+    let (project, timeline, range) = match settings.fps.filter(|fps| *fps != timeline.fps) {
+        Some(fps) => {
+            let from = timeline.fps;
+            retimed = at_rate(project, timeline_id, fps)?;
+            let range =
+                convert_frames(range.start, from, fps)..convert_frames(range.end, from, fps);
+            (&retimed, &retimed.timelines[timeline_id], range)
+        }
+        None => (project, timeline, range),
+    };
 
     if !settings.valid_output_size(timeline.resolution) {
         return Err(ExportError::failed(format!(
@@ -785,6 +804,7 @@ pub fn export_timeline(
             // Stops once the encoder side is gone.
             scope.spawn(move || {
                 let levels = &mut LevelCache::on_disk();
+                let (project, timeline) = sound;
                 render_offline(project, timeline, samples, levels, |chunk| {
                     match audio_tx.send(chunk.to_vec()) {
                         Ok(()) => ControlFlow::Continue(()),
@@ -902,6 +922,24 @@ pub fn export_timeline(
     encoder.finish().map_err(ExportError::failed)?;
     finish();
     Ok(())
+}
+
+/// `project` with `timeline` at `fps`: composed there, a frame is blurred for
+/// as long as it stays on screen, out of every frame of the footage.
+fn at_rate(project: &Project, timeline: TimelineId, fps: Rational) -> Result<Project, ExportError> {
+    let format = TimelineFormat {
+        fps,
+        ..TimelineFormat::of(&project.timelines[timeline])
+    };
+    if !format.has_valid_fps() {
+        return Err(ExportError::failed(format!(
+            "cannot export at {}/{} fps",
+            fps.num, fps.den
+        )));
+    }
+    let mut project = project.clone();
+    SetTimelineFormat::new(timeline, format).apply(&mut project);
+    Ok(project)
 }
 
 #[cfg(test)]

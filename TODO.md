@@ -39,7 +39,7 @@ mix failed, the per-run test fixture dirs and the unclamped audio budget.
   doc.
 - **Export reader with several streams** buffers the other streams to EOF
   when one is much shorter than its clip window (`Reader::read`).
-- **On-disk level cache** (`$XDG_CACHE_HOME/venturi/levels`) is never
+- **On-disk level cache** (`$XDG_CACHE_HOME/frametane/levels`) is never
   pruned; the preview's in-memory parts grow for the session.
 
 ## Audio: budget

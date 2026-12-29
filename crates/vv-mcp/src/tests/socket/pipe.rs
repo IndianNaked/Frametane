@@ -13,9 +13,9 @@ impl ClientHandler for Client {
     }
 }
 
-/// Not `venturi-mcp-<pid>.sock`: an editor of the user may be looking for those.
+/// Not `frametane-mcp-<pid>.sock`: an editor of the user may be looking for those.
 fn pipe_path(name: &str) -> PathBuf {
-    socket_dir().join(format!("venturi-test-{name}-{}", std::process::id()))
+    socket_dir().join(format!("frametane-test-{name}-{}", std::process::id()))
 }
 
 async fn wait_for(what: &str, condition: impl Fn() -> bool) {

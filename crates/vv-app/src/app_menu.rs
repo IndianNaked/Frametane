@@ -258,7 +258,7 @@ impl VenturiApp {
 
     /// Draws the File menu's Exit item and requests a normal viewport close.
     fn show_exit_menu_item(&self, ui: &mut egui::Ui) -> egui::Response {
-        let response = ui.button(t!("menu.exit"));
+        let response = icons::button(ui, Icon::Quit, t!("menu.exit"));
         if response.clicked() {
             self.request_exit(ui.ctx());
             ui.close();
@@ -279,49 +279,69 @@ impl VenturiApp {
 
                 bar_menus.push(
                     ui.menu_button(t!("menu.file"), |ui| {
-                        if ui
-                            .button(keymap.menu_label(&t!("menu.new_project"), Action::NewProject))
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            Some(Icon::New),
+                            keymap.menu_label(&t!("menu.new_project"), Action::NewProject),
+                        )
+                        .clicked()
                         {
                             self.request_project_switch(ProjectSwitch::New);
                             ui.close();
                         }
-                        if ui
-                            .button(
-                                keymap.menu_label(&t!("menu.open_project"), Action::OpenProject),
-                            )
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            Some(Icon::Folder),
+                            keymap.menu_label(&t!("menu.open_project"), Action::OpenProject),
+                        )
+                        .clicked()
                         {
                             self.request_project_switch(ProjectSwitch::Open);
                             ui.close();
                         }
                         self.recent_projects_menu(ui);
-                        if ui
-                            .button(keymap.menu_label(&t!("menu.save"), Action::SaveProject))
-                            .clicked()
+                        if icons::button(ui, Icon::Projects, t!("menu.project_manager")).clicked() {
+                            self.request_project_switch(ProjectSwitch::Manager);
+                            ui.close();
+                        }
+                        ui.separator();
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            Some(Icon::Save),
+                            keymap.menu_label(&t!("menu.save"), Action::SaveProject),
+                        )
+                        .clicked()
                         {
                             self.save_project();
                             ui.close();
                         }
-                        if ui
-                            .button(keymap.menu_label(&t!("menu.save_as"), Action::SaveProjectAs))
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            None,
+                            keymap.menu_label(&t!("menu.save_as"), Action::SaveProjectAs),
+                        )
+                        .clicked()
                         {
                             self.save_project_as();
                             ui.close();
                         }
                         ui.separator();
-                        if ui
-                            .button(
-                                keymap.menu_label(&t!("menu.import_media"), Action::ImportMedia),
-                            )
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            Some(Icon::Import),
+                            keymap.menu_label(&t!("menu.import_media"), Action::ImportMedia),
+                        )
+                        .clicked()
                         {
                             self.import_media_dialog();
                             ui.close();
                         }
-                        if ui
-                            .button(t!("menu.import_otio"))
+                        if icons::menu_item(ui, true, None, t!("menu.import_otio"))
                             .on_hover_text(t!("menu.import_otio_hint"))
                             .clicked()
                         {
@@ -329,34 +349,38 @@ impl VenturiApp {
                             ui.close();
                         }
                         ui.separator();
-                        if ui
-                            .add_enabled(
-                                !export_disabled,
-                                egui::Button::new(
-                                    keymap.menu_label(&t!("menu.export"), Action::Export),
-                                ),
-                            )
-                            .on_hover_text(t!("menu.export_hint"))
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            !export_disabled,
+                            Some(Icon::Export),
+                            keymap.menu_label(&t!("menu.export"), Action::Export),
+                        )
+                        .on_hover_text(t!("menu.export_hint"))
+                        .clicked()
                         {
                             self.start_export();
                             ui.close();
                         }
-                        if ui
-                            .add_enabled(
-                                self.timeline_id.is_some(),
-                                egui::Button::new(t!("menu.export_otio")),
-                            )
-                            .on_hover_text(t!("menu.export_otio_hint"))
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            self.timeline_id.is_some(),
+                            None,
+                            t!("menu.export_otio"),
+                        )
+                        .on_hover_text(t!("menu.export_otio_hint"))
+                        .clicked()
                         {
                             self.export_otio_dialog();
                             ui.close();
                         }
                         ui.separator();
-                        if ui
-                            .button(keymap.menu_label(&t!("menu.settings"), Action::OpenSettings))
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            Some(Icon::Settings),
+                            keymap.menu_label(&t!("menu.settings"), Action::OpenSettings),
+                        )
+                        .clicked()
                         {
                             self.open_settings(settings_dialog::Section::General);
                             ui.close();
@@ -369,50 +393,62 @@ impl VenturiApp {
 
                 bar_menus.push(
                     ui.menu_button(t!("menu.edit"), |ui| {
-                        if ui
-                            .button(keymap.menu_label(&t!("menu.undo"), Action::Undo))
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            Some(Icon::Undo),
+                            keymap.menu_label(&t!("menu.undo"), Action::Undo),
+                        )
+                        .clicked()
                         {
                             self.undo();
                             ui.close();
                         }
-                        if ui
-                            .button(keymap.menu_label(&t!("menu.redo"), Action::Redo))
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            Some(Icon::Redo),
+                            keymap.menu_label(&t!("menu.redo"), Action::Redo),
+                        )
+                        .clicked()
                         {
                             self.redo();
                             ui.close();
                         }
                         self.undo_history_menu(ui);
                         ui.separator();
-                        if ui
-                            .add_enabled(
-                                !self.timeline_state.selected.is_empty(),
-                                egui::Button::new(
-                                    keymap.menu_label(&t!("menu.copy"), Action::Copy),
-                                ),
-                            )
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            !self.timeline_state.selected.is_empty(),
+                            Some(Icon::Copy),
+                            keymap.menu_label(&t!("menu.copy"), Action::Copy),
+                        )
+                        .clicked()
                         {
                             // Also writes the placeholder to the system clipboard, see
                             // `handle_clipboard_events`.
                             self.handle_clipboard_events(ui, &[egui::Event::Copy]);
                             ui.close();
                         }
-                        if ui
-                            .add_enabled(
-                                !self.timeline_state.selected.is_empty(),
-                                egui::Button::new(keymap.menu_label(&t!("menu.cut"), Action::Cut)),
-                            )
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            !self.timeline_state.selected.is_empty(),
+                            Some(Icon::Cut),
+                            keymap.menu_label(&t!("menu.cut"), Action::Cut),
+                        )
+                        .clicked()
                         {
                             self.handle_clipboard_events(ui, &[egui::Event::Cut]);
                             ui.close();
                         }
-                        if ui
-                            .button(keymap.menu_label(&t!("menu.paste"), Action::Paste))
-                            .on_hover_text(t!("menu.paste_hint"))
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            Some(Icon::Paste),
+                            keymap.menu_label(&t!("menu.paste"), Action::Paste),
+                        )
+                        .on_hover_text(t!("menu.paste_hint"))
+                        .clicked()
                         {
                             // Another instance may have copied: only the
                             // system clipboard knows.
@@ -422,27 +458,27 @@ impl VenturiApp {
                             ui.ctx().request_repaint();
                             ui.close();
                         }
-                        if ui
-                            .add_enabled(
-                                !self.timeline_state.clipboard.is_empty()
-                                    && !self.timeline_state.selected.is_empty(),
-                                egui::Button::new(keymap.menu_label(
-                                    &t!("menu.paste_attributes"),
-                                    Action::PasteAttributes,
-                                )),
-                            )
-                            .on_hover_text(t!("menu.paste_attributes_hint"))
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            !self.timeline_state.clipboard.is_empty()
+                                && !self.timeline_state.selected.is_empty(),
+                            None,
+                            keymap
+                                .menu_label(&t!("menu.paste_attributes"), Action::PasteAttributes),
+                        )
+                        .on_hover_text(t!("menu.paste_attributes_hint"))
+                        .clicked()
                         {
                             self.open_paste_attributes_dialog();
                             ui.close();
                         }
-                        if ui
-                            .add_enabled(
-                                !self.timeline_state.selected.is_empty(),
-                                egui::Button::new(t!("timeline.save_preset")),
-                            )
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            !self.timeline_state.selected.is_empty(),
+                            None,
+                            t!("timeline.save_preset"),
+                        )
+                        .clicked()
                         {
                             let clips: Vec<_> =
                                 self.timeline_state.selected.iter().copied().collect();
@@ -450,27 +486,37 @@ impl VenturiApp {
                             ui.close();
                         }
                         ui.separator();
-                        if ui
-                            .button(keymap.menu_label(&t!("menu.delete"), Action::Delete))
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            Some(Icon::Delete),
+                            keymap.menu_label(&t!("menu.delete"), Action::Delete),
+                        )
+                        .clicked()
                         {
                             self.delete_selected();
                             ui.close();
                         }
-                        if ui
-                            .button(
-                                keymap.menu_label(&t!("menu.ripple_delete"), Action::RippleDelete),
-                            )
-                            .on_hover_text(t!("menu.ripple_delete_hint"))
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            None,
+                            keymap.menu_label(&t!("menu.ripple_delete"), Action::RippleDelete),
+                        )
+                        .on_hover_text(t!("menu.ripple_delete_hint"))
+                        .clicked()
                         {
                             self.ripple_delete_selected();
                             ui.close();
                         }
-                        if ui
-                            .button(keymap.menu_label(&t!("menu.split"), Action::Split))
-                            .on_hover_text(t!("menu.split_hint"))
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            None,
+                            keymap.menu_label(&t!("menu.split"), Action::Split),
+                        )
+                        .on_hover_text(t!("menu.split_hint"))
+                        .clicked()
                         {
                             self.split_at_playhead();
                             ui.close();
@@ -481,8 +527,15 @@ impl VenturiApp {
 
                 bar_menus.push(
                     ui.menu_button(t!("menu.project"), |ui| {
-                        if ui.button(t!("menu.project_settings")).clicked() {
-                            self.project_settings_open = true;
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            Some(Icon::Settings),
+                            t!("menu.project_settings"),
+                        )
+                        .clicked()
+                        {
+                            self.open_project_settings();
                             ui.close();
                         }
                     })
@@ -491,6 +544,18 @@ impl VenturiApp {
 
                 bar_menus.push(
                     ui.menu_button(t!("menu.timeline"), |ui| {
+                        if icons::menu_item(
+                            ui,
+                            self.timeline_id.is_some(),
+                            Some(Icon::Timeline),
+                            t!("menu.timeline_settings"),
+                        )
+                        .clicked()
+                        {
+                            self.open_project_settings();
+                            ui.close();
+                        }
+                        ui.separator();
                         // Checkboxes: they stay open on click, unlike the
                         // action buttons elsewhere in the menus.
                         ui.checkbox(
@@ -501,52 +566,63 @@ impl VenturiApp {
                         ui.checkbox(&mut self.scrub_audio, t!("menu.scrub_audio"))
                             .on_hover_text(t!("menu.scrub_audio_hint"));
                         ui.separator();
-                        if ui
-                            .button(keymap.menu_label(&t!("menu.zoom_in"), Action::ZoomIn))
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            None,
+                            keymap.menu_label(&t!("menu.zoom_in"), Action::ZoomIn),
+                        )
+                        .clicked()
                         {
                             self.timeline_state.zoom_in();
                             ui.close();
                         }
-                        if ui
-                            .button(keymap.menu_label(&t!("menu.zoom_out"), Action::ZoomOut))
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            None,
+                            keymap.menu_label(&t!("menu.zoom_out"), Action::ZoomOut),
+                        )
+                        .clicked()
                         {
                             self.timeline_state.zoom_out();
                             ui.close();
                         }
                         ui.label(t!("menu.zoom_hint"));
                         ui.separator();
-                        if ui
-                            .button(keymap.menu_label(
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            None,
+                            keymap.menu_label(
                                 &t!("timeline.retime_controls"),
                                 Action::RetimeControls,
-                            ))
-                            .clicked()
+                            ),
+                        )
+                        .clicked()
                         {
                             self.toggle_retime_controls();
                             ui.close();
                         }
-                        if ui
-                            .add_enabled(
-                                !self.timeline_state.selected.is_empty(),
-                                egui::Button::new(t!("timeline.remove_silences")),
-                            )
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            !self.timeline_state.selected.is_empty(),
+                            None,
+                            t!("timeline.remove_silences"),
+                        )
+                        .clicked()
                         {
                             self.timeline_state.silence_dialog_requested =
                                 Some(self.timeline_state.selected.iter().copied().collect());
                             ui.close();
                         }
-                        if ui
-                            .add_enabled(
-                                self.timeline_id.is_some(),
-                                egui::Button::new(
-                                    keymap
-                                        .menu_label(&t!("timeline.add_marker"), Action::AddMarker),
-                                ),
-                            )
-                            .clicked()
+                        if icons::menu_item(
+                            ui,
+                            self.timeline_id.is_some(),
+                            None,
+                            keymap.menu_label(&t!("timeline.add_marker"), Action::AddMarker),
+                        )
+                        .clicked()
                         {
                             self.add_marker_at_playhead();
                             ui.close();
@@ -556,12 +632,13 @@ impl VenturiApp {
                             .map(|target| (target.total > 0, Some(*target.marks)))
                             .unwrap_or((false, None));
                         for (action, is_in) in [(Action::MarkIn, true), (Action::MarkOut, false)] {
-                            if ui
-                                .add_enabled(
-                                    can_mark,
-                                    egui::Button::new(keymap.menu_label(&action.label(), action)),
-                                )
-                                .clicked()
+                            if icons::menu_item(
+                                ui,
+                                can_mark,
+                                None,
+                                keymap.menu_label(&action.label(), action),
+                            )
+                            .clicked()
                             {
                                 self.mark_at_playhead(is_in);
                                 ui.close();
@@ -582,12 +659,13 @@ impl VenturiApp {
                                 Self::clear_in_and_out,
                             ),
                         ] {
-                            if ui
-                                .add_enabled(
-                                    enabled,
-                                    egui::Button::new(keymap.menu_label(&action.label(), action)),
-                                )
-                                .clicked()
+                            if icons::menu_item(
+                                ui,
+                                enabled,
+                                None,
+                                keymap.menu_label(&action.label(), action),
+                            )
+                            .clicked()
                             {
                                 clear(self);
                                 ui.close();
@@ -624,7 +702,14 @@ impl VenturiApp {
                         })
                         .response
                         .on_hover_text(t!("menu.preview_resolution_hint"));
-                        if ui.button(t!("menu.playback_settings")).clicked() {
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            Some(Icon::Settings),
+                            t!("menu.playback_settings"),
+                        )
+                        .clicked()
+                        {
                             self.open_settings(settings_dialog::Section::Playback);
                             ui.close();
                         }
@@ -641,12 +726,16 @@ impl VenturiApp {
                         ui.checkbox(&mut self.audiometer_enabled, t!("menu.audiometer"))
                             .on_hover_text(t!("menu.audiometer_hint"));
                         ui.separator();
-                        if ui
-                            .button(keymap.menu_label(
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            None,
+                            keymap.menu_label(
                                 &t!("menu.fullscreen_player"),
                                 Action::FullscreenViewer,
-                            ))
-                            .clicked()
+                            ),
+                        )
+                        .clicked()
                         {
                             set_fullscreen = Some(true);
                             ui.close();
@@ -657,12 +746,13 @@ impl VenturiApp {
 
                 bar_menus.push(
                     ui.menu_button(t!("menu.help"), |ui| {
-                        if ui.button(t!("menu.discord")).clicked() {
+                        if icons::menu_item(ui, true, None, t!("menu.discord")).clicked() {
                             ui.ctx().open_url(egui::OpenUrl::new_tab(DISCORD_INVITE));
                             ui.close();
                         }
                         ui.separator();
-                        if ui.button(t!("menu.about")).clicked() {
+                        if icons::menu_item(ui, true, Some(Icon::Info), t!("menu.about")).clicked()
+                        {
                             self.about_open = true;
                             ui.close();
                         }
@@ -692,13 +782,18 @@ impl VenturiApp {
                     if let Some(texture) = &icon {
                         ui.add(egui::Image::new(texture).fit_to_exact_size(egui::vec2(96.0, 96.0)));
                     }
-                    ui.heading("Venturi video editor");
+                    ui.heading(APP_NAME);
                     ui.label(t!("about.version", version = env!("VV_VERSION")));
                     ui.add_space(8.0);
+                    ui.hyperlink_to(
+                        t!("about.based_on"),
+                        "https://github.com/VenturiVideo/Venturi",
+                    );
                     ui.label(t!(
                         "about.author",
                         author = "Moreno Razzoli a.k.a. Morrolinux"
                     ));
+                    ui.label(t!("about.license"));
                 });
                 ui.add_space(8.0);
                 ui.collapsing(t!("about.transcription_model"), |ui| {
@@ -716,7 +811,7 @@ impl VenturiApp {
     }
 
     /// App icon texture, loaded the first time the about box is opened.
-    fn about_icon(&mut self, ctx: &egui::Context) -> Option<egui::TextureHandle> {
+    pub(crate) fn about_icon(&mut self, ctx: &egui::Context) -> Option<egui::TextureHandle> {
         if self.about_icon.is_none() {
             let icon = app_icon()?;
             let image = egui::ColorImage::from_rgba_unmultiplied(
@@ -730,10 +825,16 @@ impl VenturiApp {
     }
 
     fn recent_projects_menu(&mut self, ui: &mut egui::Ui) {
-        let recent = self.settings.recent_projects.clone();
+        let recent: Vec<_> = self
+            .settings
+            .recent_projects
+            .iter()
+            .take(10)
+            .cloned()
+            .collect();
         let mut chosen = None;
         ui.add_enabled_ui(!recent.is_empty(), |ui| {
-            ui.menu_button(t!("menu.recent_projects"), |ui| {
+            icons::submenu(ui, Some(Icon::Recent), t!("menu.recent_projects"), |ui| {
                 menu_list::menu_list(ui, |ui, type_ahead| {
                     for path in &recent {
                         let label = path
@@ -757,14 +858,24 @@ impl VenturiApp {
 
     pub(crate) fn show_project_settings(&mut self, ctx: &egui::Context) {
         use vv_core::ProcessingPrecision::{High, Standard};
+        let Some(mut state) = self.project_settings.take() else {
+            return;
+        };
+        let mut open = true;
+        let mut format = None;
         let current = self.session.project.precision;
         let float_work = self.compositor.float_work_supported();
         let mut chosen = None;
         egui::Window::new(t!("project.settings_title"))
-            .open(&mut self.project_settings_open)
+            .open(&mut open)
             .collapsible(false)
             .resizable(false)
+            .default_width(420.0)
             .show(ctx, |ui| {
+                format = self.timeline_settings_section(ui, &mut state);
+                if self.timeline_id.is_some() {
+                    ui.separator();
+                }
                 ui.label(egui::RichText::new(t!("project.precision")).strong());
                 ui.label(egui::RichText::new(t!("project.precision_hint")).weak());
                 for (precision, label, hint) in [
@@ -795,6 +906,10 @@ impl VenturiApp {
                     );
                 }
             });
+        self.project_settings = open.then_some(state);
+        if let (Some(id), Some(format)) = (self.timeline_id, format) {
+            self.set_timeline_format(id, format);
+        }
         if let Some(precision) = chosen {
             self.session
                 .apply(Box::new(vv_core::SetProcessingPrecision::new(precision)));
@@ -808,7 +923,7 @@ impl VenturiApp {
         let current = self.session.history.position();
         let mut jump = None;
         ui.add_enabled_ui(!labels.is_empty(), |ui| {
-            ui.menu_button(t!("menu.undo_history"), |ui| {
+            icons::submenu(ui, None, t!("menu.undo_history"), |ui| {
                 menu_list::menu_list(ui, |ui, type_ahead| {
                     for position in (0..=labels.len()).rev() {
                         let text = match position {
@@ -899,6 +1014,7 @@ fn command_label(label: vv_core::CommandLabel) -> std::borrow::Cow<'static, str>
         L::NewTimeline => t!("history.new_timeline"),
         L::DuplicateTimeline => t!("history.duplicate_timeline"),
         L::RenameTimeline => t!("history.rename_timeline"),
+        L::TimelineFormat => t!("history.timeline_format"),
         L::NewFolder => t!("history.new_folder"),
         L::RenameFolder => t!("history.rename_folder"),
         L::MoveToFolder => t!("history.move_to_folder"),

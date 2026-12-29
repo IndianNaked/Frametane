@@ -1,14 +1,14 @@
 //! Colors that give the interface its identity, taken from the logo
-//! (`media/icons/svg/vv-icon.svg`).
+//! (`media/icons/svg/frametane.svg`).
 
 use egui::Color32;
 
-/// The orange of the logo: selection, active toggles, keyframes.
-pub(crate) const ACCENT: Color32 = Color32::from_rgb(0xFF, 0x6A, 0x1F);
+/// The green of the logo: selection, active toggles, keyframes.
+pub(crate) const ACCENT: Color32 = Color32::from_rgb(0xA8, 0xF0, 0x28);
 /// The accent darkened enough to carry light text on top of it.
-pub(crate) const ACCENT_FILL: Color32 = Color32::from_rgb(0xA8, 0x45, 0x14);
+pub(crate) const ACCENT_FILL: Color32 = Color32::from_rgb(0x46, 0x74, 0x0C);
 /// Translucent accent for box selections.
-pub(crate) const ACCENT_TRANSLUCENT: Color32 = Color32::from_rgba_premultiplied(40, 17, 5, 40);
+pub(crate) const ACCENT_TRANSLUCENT: Color32 = Color32::from_rgba_premultiplied(26, 38, 6, 40);
 /// Errors: media offline, audio clipping.
 pub(crate) const ERROR: Color32 = Color32::from_rgb(230, 70, 70);
 pub(crate) const PLAYHEAD: Color32 = Color32::from_rgb(220, 50, 50);

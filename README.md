@@ -1,59 +1,58 @@
-> [!NOTE]
-> **This is an unofficial fork of [Venturi](https://github.com/VenturiVideo/Venturi)**,
-> adding Windows support and features for editing game clips. It is not
-> affiliated with or endorsed by the Venturi project: please report problems
-> with this version here, not there.
->
-> **[Download for Windows](https://github.com/IndianNaked/Venturi-Windows/releases/latest)**
->
-> What it adds:
-> - **Windows 10/11 x64**: scripts to set up, build and package it. See
->   [Building on Windows](docs/BUILDING.md#building-on-windows).
-> - **Motion blur for game clips**: per clip, played live in the preview before
->   any export, with presets and sharp HUDs. See [how it works and its
->   limits](docs/MOTION_BLUR.md).
->
-> Tested on one PC, with an AMD RX 9070 XT; NVIDIA and Intel GPUs are untested.
-> The port and the motion blur were written with Claude Code.
->
-> Thanks to the [Venturi](https://github.com/VenturiVideo/Venturi) authors, whose
-> editor this is, to [Open-SVPFlow](https://github.com/Z1xus/open-svpflow), which
-> makes the motion blur, and to
-> [Interpolini](https://github.com/Z1xus/interpolini), studied as a reference.
->
-> Everything below is the original README. Its downloads and links are those of
-> the original project, without these additions.
-
 <div align="center">
 
-<img src="media/icons/png/vv-icon-256.png" width="128" alt="Venturi logo">
+<img src="media/icons/png/frametane-256.png" width="128" alt="Frametane logo">
 
-# Venturi
+# Frametane
 
-**A Linux-first, performance-oriented video editor written in Rust.**
+**A fast video editor for game clips on Windows.**
 
-Built for editing, picture and sound, with timelines that travel to and from other NLEs via OpenTimelineIO.
-
-[![CI](https://github.com/VenturiVideo/Venturi/actions/workflows/ci.yml/badge.svg)](https://github.com/VenturiVideo/Venturi/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/VenturiVideo/Venturi?label=release)](https://github.com/VenturiVideo/Venturi/releases/latest)
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
-[![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](https://rustup.rs)
-[![Discord](https://img.shields.io/badge/chat-Discord-5865F2?logo=discord&logoColor=white)](https://discord.gg/3v2xjXFnZv)
-
-[Website](https://venturivideo.github.io/Venturi/) •
-[Documentation](https://kb.morrolinux.ovh/books/venturi-architecture) •
-[Download](https://github.com/VenturiVideo/Venturi/releases/latest) •
-[Discord](https://discord.gg/3v2xjXFnZv) •
-[Features](#features) •
+[Download for Windows](https://github.com/IndianNaked/Venturi-Windows/releases/latest) •
 [Build from source](docs/BUILDING.md) •
-[Architecture](ARCHITECTURE.md) •
-[Contributing](#contributing)
-
-<img src="media/venturi.png" alt="Venturi editing a multi-track timeline, with the animation curve editor and the Color window open" width="100%">
+[Motion blur](docs/MOTION_BLUR.md) •
+[Architecture](ARCHITECTURE.md)
 
 </div>
 
+> [!NOTE]
+> Frametane is an unofficial fork of
+> [Venturi](https://github.com/VenturiVideo/Venturi), the video editor by Moreno
+> Razzoli (Morrolinux) and its contributors, under the same
+> [GPL-3.0-or-later](LICENSE) license. It is not affiliated with or endorsed by
+> the Venturi project: please report problems with this version here, not there.
+
+What it adds to Venturi:
+
+- **Windows 10/11 x64**: scripts to set up, build and package it. See
+  [Building on Windows](docs/BUILDING.md#building-on-windows).
+- **Motion blur for game clips**: per clip, played live in the preview before
+  any export, with presets and sharp HUDs. See [how it works and its
+  limits](docs/MOTION_BLUR.md).
+- **Frame rates that do not lock you in**: change a timeline's frame rate and
+  resolution at any time (23.976 to 480 fps from the list, up to 1000 typed in)
+  and every clip, keyframe, transition and sound stays on its second. The
+  footage, the timeline, the blur and the export each have their own rate: drop
+  240 fps clips on a 60 fps timeline and the blur still uses all 240.
+- **Project manager**: recent projects with pictures, search, sorting and
+  renaming.
+- **Autosave**: unsaved work is copied aside every 30 seconds and offered back
+  after a crash.
+
+Projects are still `.vvproj` files, and those made with Venturi open as they
+are. On the first start the settings, library and caches of an installed Venturi
+are taken over; its own folders are left untouched.
+
+Tested on one PC, with an AMD RX 9070 XT; NVIDIA and Intel GPUs are untested.
+These additions were written with Claude Code.
+
+Thanks to the [Venturi](https://github.com/VenturiVideo/Venturi) authors, whose
+editor this is, to [Open-SVPFlow](https://github.com/Z1xus/open-svpflow), which
+makes the motion blur, and to
+[Interpolini](https://github.com/Z1xus/interpolini), studied as a reference.
+
 ---
+
+*What follows is Venturi's own README: its downloads and links are those of the
+original project, without these additions.*
 
 Venturi does little, and does it well. It is an editing-focused NLE:
 multi-track cutting, the transforms and tools you actually reach for while

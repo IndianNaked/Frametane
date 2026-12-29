@@ -260,6 +260,10 @@ history.duplicate_timeline:
   en: "Duplicate timeline"
   it: "Duplica timeline"
 
+history.timeline_format:
+  en: "Timeline settings"
+  it: "Impostazioni timeline"
+
 history.rename_timeline:
   en: "Rename timeline"
   it: "Rinomina timeline"

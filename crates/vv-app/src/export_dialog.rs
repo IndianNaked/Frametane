@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use crate::properties_panel::preview_combo;
+use crate::timeline_format_ui::{FPS_CHOICES, fps_label, fps_value};
 use vv_core::{FrameIdx, Rational};
 use vv_media::{AudioCodec, HwDevice, VideoCodec, VideoSettings};
 
@@ -36,6 +37,8 @@ pub struct ExportDialog {
     remembered_custom_size: Option<(u32, u32)>,
     path_text: String,
     whole_timeline: bool,
+    /// The rate is typed, not picked from the list.
+    custom_fps: bool,
     /// Kept aside while "Include audio" is off, so they can be restored.
     audio_settings: vv_media::AudioSettings,
     /// The GPU decoders of this machine, Settings > Playback's first.
@@ -64,6 +67,7 @@ impl ExportDialog {
             },
             gpu_decoders,
             remembered_custom_size: settings.custom_size,
+            custom_fps: settings.fps.is_some_and(|f| !FPS_CHOICES.contains(&f)),
             settings,
             encoder_pending: false,
             whole_timeline: false,
@@ -319,11 +323,27 @@ impl ExportDialog {
                 } else {
                     t!("export.quality_hint")
                 };
-                ui.add(egui::Slider::new(
-                    &mut video.quality,
-                    video.codec.quality_range(),
-                ))
-                .on_hover_text(hint);
+                // Better to the right for every encoder, whichever way its scale goes.
+                let (low, high) = video.codec.quality_range().into_inner();
+                let range = if video.codec.quality_rises() {
+                    low..=high
+                } else {
+                    high..=low
+                };
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        ui.weak(t!("export.quality_small"));
+                        ui.add(egui::Slider::new(&mut video.quality, range))
+                            .on_hover_text(hint);
+                        ui.weak(t!("export.quality_best"));
+                    });
+                    if poor_quality(video) {
+                        ui.colored_label(
+                            ui.visuals().warn_fg_color,
+                            t!("export.quality_poor", value = video.codec.default_quality()),
+                        );
+                    }
+                });
                 ui.end_row();
 
                 ui.label(t!("export.resolution"));
@@ -359,6 +379,16 @@ impl ExportDialog {
                             egui::DragValue::new(height)
                                 .range(ExportSettings::MIN_DIMENSION..=u32::MAX),
                         );
+                        for (label, size) in [
+                            ("720p", (1280, 720)),
+                            ("1080p", (1920, 1080)),
+                            ("1440p", (2560, 1440)),
+                            ("4K", (3840, 2160)),
+                        ] {
+                            if ui.small_button(label).clicked() {
+                                (*width, *height) = size;
+                            }
+                        }
                     });
                     ui.end_row();
                     ui.label(t!("export.aspect_mode"));
@@ -389,12 +419,51 @@ impl ExportDialog {
                 }
 
                 ui.label(t!("export.frame_rate"));
-                ui.label(t!(
-                    "export.fps_of_timeline",
-                    fps = format!("{:.3}", info.fps.as_f64())
-                ));
+                self.fps_field(ui, info.fps);
                 ui.end_row();
             });
+        if self.settings.fps.is_some_and(|fps| fps != info.fps) {
+            ui.weak(t!("export.fps_hint"));
+        }
+    }
+
+    fn fps_field(&mut self, ui: &mut egui::Ui, timeline_fps: Rational) {
+        #[derive(Clone, Copy, PartialEq)]
+        enum Choice {
+            Timeline,
+            Rate(Rational),
+            Custom,
+        }
+        let mut choice = match self.settings.fps {
+            None => Choice::Timeline,
+            Some(_) if self.custom_fps => Choice::Custom,
+            Some(fps) => Choice::Rate(fps),
+        };
+        let of_timeline = t!("export.fps_of_timeline", fps = fps_label(timeline_fps));
+        let mut items = vec![(Choice::Timeline, of_timeline.into_owned(), true)];
+        items.extend(
+            FPS_CHOICES
+                .iter()
+                .map(|&fps| (Choice::Rate(fps), format!("{} fps", fps_label(fps)), true)),
+        );
+        items.push((
+            Choice::Custom,
+            t!("pool.resolution_custom").into_owned(),
+            true,
+        ));
+        ui.horizontal(|ui| {
+            if preview_combo(ui, "export_fps", &mut choice, &items, None, None, None) {
+                self.custom_fps = choice == Choice::Custom;
+                self.settings.fps = match choice {
+                    Choice::Timeline => None,
+                    Choice::Rate(fps) => Some(fps),
+                    Choice::Custom => Some(self.settings.fps.unwrap_or(timeline_fps)),
+                };
+            }
+            if let (Choice::Custom, Some(fps)) = (choice, &mut self.settings.fps) {
+                fps_value(ui, fps);
+            }
+        });
     }
 
     fn audio_section(&mut self, ui: &mut egui::Ui, info: &TimelineInfo) {
@@ -550,6 +619,17 @@ impl ExportDialog {
             }
         });
         action
+    }
+}
+
+/// So low that blocks show whatever the footage.
+fn poor_quality(video: &VideoSettings) -> bool {
+    let quality = i32::from(video.quality);
+    let default = i32::from(video.codec.default_quality());
+    if video.codec.quality_rises() {
+        quality < default - 30
+    } else {
+        quality > default + 10
     }
 }
 

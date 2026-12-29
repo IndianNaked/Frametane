@@ -153,7 +153,7 @@ impl VideoCodec {
         const SIZE: usize = 256;
         let settings = VideoSettings::for_codec(self);
         let path = std::env::temp_dir().join(format!(
-            "venturi-encoder-check-{}-{self:?}.mp4",
+            "frametane-encoder-check-{}-{self:?}.mp4",
             std::process::id()
         ));
         let checked = (|| {

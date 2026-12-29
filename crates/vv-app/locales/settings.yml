@@ -118,8 +118,8 @@ settings.mcp_enabled_hint:
   en: "An MCP client (e.g. Claude Code) connects with the command below. Only your user account can reach it; every change the agent makes can be undone."
   it: "Un client MCP (es. Claude Code) si collega con il comando qui sotto. È raggiungibile solo dal tuo account utente; ogni modifica dell'agente si può annullare."
 settings.mcp_forced:
-  en: "On for this session: Venturi was started with --mcp."
-  it: "Attivo per questa sessione: Venturi è stato avviato con --mcp."
+  en: "On for this session: Frametane was started with --mcp."
+  it: "Attivo per questa sessione: Frametane è stato avviato con --mcp."
 settings.mcp_failed:
   en: "Could not start the MCP server: %{error}"
   it: "Impossibile avviare il server MCP: %{error}"
@@ -465,3 +465,31 @@ action.select_tool:
 action.slip_tool:
   en: Slip tool
   it: Strumento slip
+
+settings.autosave:
+  en: "Autosave"
+  it: "Salvataggio automatico"
+
+settings.autosave_hint:
+  en: "Keeps a separate copy of unsaved work, offered back after a crash. The project file is not touched."
+  it: "Tiene una copia a parte del lavoro non salvato, proposta dopo un arresto imprevisto. Il file del progetto non viene toccato."
+
+settings.autosave_off:
+  en: "Off"
+  it: "Disattivato"
+
+settings.autosave_project:
+  en: "Also save the project file"
+  it: "Salva anche il file del progetto"
+
+settings.autosave_project_hint:
+  en: "Overwrites the project with the latest edits at the same interval, except during playback."
+  it: "Sovrascrive il progetto con le ultime modifiche allo stesso intervallo, tranne durante la riproduzione."
+
+settings.every_seconds:
+  en: "Every %{count} seconds"
+  it: "Ogni %{count} secondi"
+
+settings.every_minutes:
+  en: "Every %{count} min"
+  it: "Ogni %{count} min"

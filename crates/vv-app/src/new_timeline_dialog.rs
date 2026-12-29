@@ -1,42 +1,18 @@
 //! Settings window of a new timeline (name, frame rate, resolution).
 
 use super::*;
-
-const FPS_CHOICES: [vv_core::Rational; 8] = [
-    vv_core::Rational::new(24000, 1001),
-    vv_core::Rational::new(24, 1),
-    vv_core::Rational::new(25, 1),
-    vv_core::Rational::new(30000, 1001),
-    vv_core::Rational::new(30, 1),
-    vv_core::Rational::new(50, 1),
-    vv_core::Rational::new(60000, 1001),
-    vv_core::Rational::new(60, 1),
-];
-
-const RESOLUTION_CHOICES: [(u32, u32); 5] = [
-    (1280, 720),
-    (1920, 1080),
-    (2560, 1440),
-    (3840, 2160),
-    (1080, 1920),
-];
+use crate::timeline_format_ui::FormatEdit;
 
 pub(crate) struct NewTimelineDialog {
     pub name: String,
-    pub fps: vv_core::Rational,
-    pub width: u32,
-    pub height: u32,
-    custom_resolution: bool,
+    pub edit: FormatEdit,
 }
 
 impl NewTimelineDialog {
     pub(crate) fn new(name: String, fps: vv_core::Rational, resolution: (u32, u32)) -> Self {
         Self {
             name,
-            fps,
-            width: resolution.0,
-            height: resolution.1,
-            custom_resolution: !RESOLUTION_CHOICES.contains(&resolution),
+            edit: FormatEdit::new(vv_core::TimelineFormat { fps, resolution }),
         }
     }
 }
@@ -76,62 +52,7 @@ impl VenturiApp {
                         }
                         ui.end_row();
 
-                        ui.label(t!("pool.timeline_fps"));
-                        let items: Vec<_> = FPS_CHOICES
-                            .iter()
-                            .map(|fps| (*fps, fps_label(*fps), true))
-                            .collect();
-                        preview_combo(
-                            ui,
-                            "new_timeline_fps",
-                            &mut dialog.fps,
-                            &items,
-                            Some(220.0),
-                            None,
-                            None,
-                        );
-                        ui.end_row();
-
-                        ui.label(t!("pool.timeline_resolution"));
-                        let mut choice = if dialog.custom_resolution {
-                            None
-                        } else {
-                            Some((dialog.width, dialog.height))
-                        };
-                        let mut items: Vec<_> = RESOLUTION_CHOICES
-                            .iter()
-                            .map(|(w, h)| (Some((*w, *h)), format!("{w}×{h}"), true))
-                            .collect();
-                        items.push((None, t!("pool.resolution_custom").into_owned(), true));
-                        if preview_combo(
-                            ui,
-                            "new_timeline_resolution",
-                            &mut choice,
-                            &items,
-                            Some(220.0),
-                            None,
-                            None,
-                        ) {
-                            match choice {
-                                Some((w, h)) => {
-                                    dialog.custom_resolution = false;
-                                    dialog.width = w;
-                                    dialog.height = h;
-                                }
-                                None => dialog.custom_resolution = true,
-                            }
-                        }
-                        ui.end_row();
-
-                        if dialog.custom_resolution {
-                            ui.label("");
-                            ui.horizontal(|ui| {
-                                ui.add(egui::DragValue::new(&mut dialog.width).range(16..=16384));
-                                ui.label("×");
-                                ui.add(egui::DragValue::new(&mut dialog.height).range(16..=16384));
-                            });
-                            ui.end_row();
-                        }
+                        dialog.edit.rows(ui, "new_timeline");
                     });
                 ui.separator();
                 ui.horizontal(|ui| {
@@ -159,8 +80,8 @@ impl VenturiApp {
                 let dialog = self.new_timeline_dialog.take().expect("just checked");
                 let id = self.create_timeline(
                     dialog.name.trim().to_string(),
-                    dialog.fps,
-                    (dialog.width.max(2) & !1, dialog.height.max(2) & !1),
+                    dialog.edit.format.fps,
+                    dialog.edit.format.resolution,
                 );
                 self.open_timeline(id);
             }
@@ -182,13 +103,5 @@ impl VenturiApp {
             fps,
             resolution,
         ));
-    }
-}
-
-fn fps_label(fps: vv_core::Rational) -> String {
-    if fps.den == 1 {
-        format!("{}", fps.num)
-    } else {
-        format!("{:.2}", fps.as_f64())
     }
 }

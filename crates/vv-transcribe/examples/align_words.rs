@@ -22,7 +22,7 @@ fn main() -> Result<(), String> {
         None => PathBuf::from(
             std::env::var("HOME").map_err(|_| "HOME is not set: pass the weights dir")?,
         )
-        .join(".cache/venturi/models"),
+        .join(".cache/frametane/models"),
     };
     let bytes = std::fs::read(&wav).map_err(|e| e.to_string())?;
     let samples: Vec<f32> = wav_data(&bytes)?

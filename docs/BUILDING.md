@@ -1,4 +1,4 @@
-# Building Venturi from source
+# Building Frametane from source
 
 Prebuilt AppImages (x86_64, aarch64) and a macOS dmg are on the
 [Releases](https://github.com/VenturiVideo/Venturi/releases) page. This
@@ -82,11 +82,11 @@ subsequent ones are incremental.
 With `--features parakeet-webgpu`, the app also offers the Parakeet
 transcription engine (settings, Transcript): one multilingual model on the
 GPU, downloaded at first use. It runs on ONNX Runtime, loaded at run time
-from `../lib/venturi` next to the binary's folder, or from `VV_ORT_DIR`. For
+from `../lib/frametane` next to the binary's folder, or from `VV_ORT_DIR`. For
 the cargo builds, download it once (Linux x86_64 only):
 
 ```sh
-scripts/fetch-onnxruntime.sh "${CARGO_TARGET_DIR:-target}/lib/venturi"
+scripts/fetch-onnxruntime.sh "${CARGO_TARGET_DIR:-target}/lib/frametane"
 ```
 
 It is not linked because the prebuilt static library needs a CPU with BMI2
@@ -138,7 +138,7 @@ finds no adapter and the window does not open.
 On Wayland, pointer focus and keyboard focus are separate. The
 [keyboard protocol](https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_keyboard)
 allows compositors to send modifiers without keyboard focus, but does not
-require it. If scrolling over an unfocused Venturi window does not recognize
+require it. If scrolling over an unfocused Frametane window does not recognize
 Alt or Ctrl, focus the window before using the modified scroll gesture. The
 Timeline menu's Zoom in and Zoom out actions provide an alternative. A problem
 that persists with keyboard focus needs a separate reproduction; this does
@@ -148,14 +148,14 @@ not establish the cause of every compositor-specific modifier issue.
 `vv-app --mcp` opens the window with it on: see [MCP.md](MCP.md).
 
 To install the binary, the `.desktop` file, the icons and the `.vvproj` MIME
-type (so the file manager opens projects with Venturi) into `~/.local` (or
+type (so the file manager opens projects with Frametane) into `~/.local` (or
 `/usr/local` as root):
 
 ```sh
 scripts/install-linux.sh              # --uninstall to remove, --prefix DIR to change
 ```
 
-Both this script and the release installer use the command `venturi` and the
+Both this script and the release installer use the command `frametane` and the
 repository's desktop entry, icons and `.vvproj` association. When installed
 into the same directories, the last installer run wins. Both remove the
 legacy `bin/vv-app` binary on installation and uninstallation, and say so
@@ -225,14 +225,14 @@ display.
 scripts/build-appimage.sh
 ```
 
-Produces `target/appimage/Venturi-<arch>.AppImage` with FFmpeg compiled from
+Produces `target/appimage/Frametane-<arch>.AppImage` with FFmpeg compiled from
 source inside it (shared libraries, with libx264, librubberband, zlib,
 NVENC, Vulkan encode and the encoders of the voiceover takes: libmp3lame, libopus,
 libvorbis): the target machine needs neither FFmpeg nor RPM Fusion.
 glibc, ALSA, Vulkan and the NVIDIA driver, if any (NVENC requires >= 550),
 stay the system ones.
 
-Each AppImage produces a `Venturi-<arch>.AppImage.zsync` sidecar for delta updates.
+Each AppImage produces a `Frametane-<arch>.AppImage.zsync` sidecar for delta updates.
 The first release with update metadata is the baseline for subsequent deltas.
 
 The script re-runs itself inside a Debian 13 container
@@ -241,9 +241,9 @@ runs on a glibc >= the build one, so the release must not be compiled on
 Fedora. All the host needs is `podman`.
 
 FFmpeg is compiled once inside the build volume
-(`venturi-appimage-target`); to start over from scratch:
-`podman volume rm venturi-appimage-cargo venturi-appimage-target`,
-and `podman rmi venturi-appimage` if you change `Containerfile.appimage`.
+(`frametane-appimage-target`); to start over from scratch:
+`podman volume rm frametane-appimage-cargo frametane-appimage-target`,
+and `podman rmi frametane-appimage` if you change `Containerfile.appimage`.
 
 The `Release` GitHub Actions workflow (`.github/workflows/release.yml`) builds
 the same image and runs the same script on x86_64 and aarch64 runners, see
@@ -260,7 +260,7 @@ scripts/build-macos.sh
 
 Must run on a Mac with the Xcode command line tools, `pkgconf`, `meson` and
 `ninja` (`brew install pkgconf meson ninja`; meson builds rubberband). Produces
-`target/macos/Venturi.app` and `target/macos/Venturi-arm64.dmg`, with FFmpeg
+`target/macos/Frametane.app` and `target/macos/Frametane-arm64.dmg`, with FFmpeg
 (libx264, librubberband, zlib, libmp3lame, libopus, libvorbis,
 VideoToolbox) bundled in
 `Contents/Frameworks`.
@@ -272,14 +272,14 @@ runner, see [Releases](#releases).
 
 The app is signed ad-hoc only, not notarized: once downloaded (browser,
 AirDrop, Nextcloud…) macOS quarantines it and refuses to launch it, with
-"The application Venturi can't be opened" or, from the terminal,
+"The application Frametane can't be opened" or, from the terminal,
 `zsh: operation not permitted`. Distribute the `.dmg`, not the bare `.app`
 folder: zips and FAT/exFAT drives can drop the executable bit.
 
 1. Remove the quarantine and launch:
    ```sh
-   xattr -dr com.apple.quarantine /Applications/Venturi.app
-   open /Applications/Venturi.app
+   xattr -dr com.apple.quarantine /Applications/Frametane.app
+   open /Applications/Frametane.app
    ```
 2. If `xattr` also answers `operation not permitted`: System Settings →
    Privacy & Security → App Management, enable Terminal and repeat step 1.
@@ -291,12 +291,12 @@ folder: zips and FAT/exFAT drives can drop the executable bit.
 
 If it still does not start:
 ```sh
-ls -l /Applications/Venturi.app/Contents/MacOS/vv-app   # needs the x bit
-codesign -vvv --deep /Applications/Venturi.app          # signature intact?
-/Applications/Venturi.app/Contents/MacOS/vv-app         # real startup error
+ls -l /Applications/Frametane.app/Contents/MacOS/vv-app   # needs the x bit
+codesign -vvv --deep /Applications/Frametane.app          # signature intact?
+/Applications/Frametane.app/Contents/MacOS/vv-app         # real startup error
 ```
 A missing `x` is fixed with `chmod +x` on that file, a broken signature with
-`codesign --force --deep --sign - /Applications/Venturi.app`.
+`codesign --force --deep --sign - /Applications/Frametane.app`.
 
 ### Releases
 

@@ -269,7 +269,7 @@ fn a_second_load_in_the_same_process_works() {
     let dir = std::env::var_os("HOME")
         .map(std::path::PathBuf::from)
         .unwrap()
-        .join(".cache/venturi/models/parakeet-tdt-0.6b-v3");
+        .join(".cache/frametane/models/parakeet-tdt-0.6b-v3");
     let silence = vec![0.0; SAMPLE_RATE as usize];
     let load_and_transcribe = || {
         let model = Model::load(&dir, Device::Gpu).unwrap();

@@ -343,7 +343,7 @@ pub fn is_image_path(path: &Path) -> bool {
 pub const VIDEO_EXTENSIONS: &[&str] = &["mp4", "mov", "mkv", "avi", "webm", "m4v"];
 pub const AUDIO_EXTENSIONS: &[&str] = &["wav", "mp3", "flac", "m4a", "aac", "ogg", "opus"];
 
-/// Whether the extension is one of the media Venturi imports.
+/// Whether the extension is one of the media Frametane imports.
 pub fn is_media_path(path: &Path) -> bool {
     let Some(ext) = path.extension().and_then(|ext| ext.to_str()) else {
         return false;

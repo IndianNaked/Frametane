@@ -116,6 +116,22 @@ export.frame_rate:
   en: "Frame rate"
   it: "Frame rate"
 
+export.fps_hint:
+  en: "Only the picture is resampled: duration and sound stay the same. Motion blur is made for this rate, from every frame of the footage."
+  it: "Si ricampiona solo l'immagine: durata e audio restano uguali. Il motion blur è calcolato per questo frame rate, da tutti i fotogrammi del girato."
+
+export.quality_small:
+  en: "Smaller file"
+  it: "File più piccolo"
+
+export.quality_best:
+  en: "Best quality"
+  it: "Qualità migliore"
+
+export.quality_poor:
+  en: "Very low quality: the picture will look blocky. %{value} is a good start."
+  it: "Qualità molto bassa: l'immagine avrà blocchi visibili. %{value} è un buon inizio."
+
 export.fps_of_timeline:
   en: "%{fps} fps (timeline)"
   it: "%{fps} fps (timeline)"

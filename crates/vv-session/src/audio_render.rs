@@ -38,7 +38,7 @@ const READER_QUEUE: usize = 64;
 /// Rendered before every segment of a measure: the loudness filters settle
 /// in it, the true peak interpolates from it.
 const WARM_UP_FRAMES: u64 = PROJECT_SAMPLE_RATE as u64 / 4;
-/// Levels kept in `$XDG_CACHE_HOME/venturi/levels` at most, least recently
+/// Levels kept in `$XDG_CACHE_HOME/frametane/levels` at most, least recently
 /// used first.
 const MAX_ON_DISK_BYTES: u64 = 256 << 20;
 /// A `.tmp` older than this is a write a crash cut short.
@@ -434,7 +434,7 @@ fn render_chunks(
 }
 
 /// Measured segments by key, kept in memory and in
-/// `$XDG_CACHE_HOME/venturi/levels`.
+/// `$XDG_CACHE_HOME/frametane/levels`.
 pub struct LevelCache {
     /// With the threads of a measure, and with the measures they nest.
     shared: Arc<SharedLevels>,

@@ -18,9 +18,9 @@ pub use pipe::{bridge_stdio, socket_dir};
 #[cfg(unix)]
 pub fn socket_dir() -> PathBuf {
     match std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()) {
-        Some(runtime) => PathBuf::from(runtime).join("venturi"),
+        Some(runtime) => PathBuf::from(runtime).join("frametane"),
         None => std::env::temp_dir().join(format!(
-            "venturi-{}",
+            "frametane-{}",
             std::env::var("USER").unwrap_or_default()
         )),
     }
@@ -28,7 +28,7 @@ pub fn socket_dir() -> PathBuf {
 
 /// Windows keeps the pipes of every program together.
 const PREFIX: &str = if cfg!(windows) {
-    "venturi-mcp-"
+    "frametane-mcp-"
 } else {
     "mcp-"
 };
@@ -238,21 +238,21 @@ fn choose(live: &[(u32, PathBuf)], pid: Option<u32>) -> std::io::Result<PathBuf>
             .ok_or_else(|| {
                 Error::new(
                     ErrorKind::NotFound,
-                    format!("no Venturi window with pid {pid} is serving MCP"),
+                    format!("no Frametane window with pid {pid} is serving MCP"),
                 )
             }),
         (None, [(_, path)]) => Ok(path.clone()),
         (None, []) => Err(Error::new(
             ErrorKind::NotFound,
-            "no Venturi window is serving MCP: enable it in Settings > Integrations, \
-             or start Venturi with --mcp",
+            "no Frametane window is serving MCP: enable it in Settings > Integrations, \
+             or start Frametane with --mcp",
         )),
         (None, several) => {
             let pids: Vec<String> = several.iter().map(|(pid, _)| pid.to_string()).collect();
             Err(Error::new(
                 ErrorKind::InvalidInput,
                 format!(
-                    "several Venturi windows serve MCP (pids {}): choose one with --pid",
+                    "several Frametane windows serve MCP (pids {}): choose one with --pid",
                     pids.join(", ")
                 ),
             ))
