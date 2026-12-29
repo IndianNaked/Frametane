@@ -76,7 +76,9 @@ fn exports_tracks_in_compositing_order_with_gaps_between_clips() {
     assert_eq!(clip["source_range"]["start_time"]["rate"], 30.0);
     assert_eq!(clip["source_range"]["duration"]["value"], 300.0);
     let reference = &clip["media_references"]["DEFAULT_MEDIA"];
-    assert_eq!(reference["target_url"], "file:///tmp/a%20video.mp4");
+    let url = reference["target_url"].as_str().unwrap();
+    assert!(url.starts_with("file:///"), "{url}");
+    assert!(url.ends_with("/tmp/a%20video.mp4"), "{url}");
     assert_eq!(reference["available_range"]["duration"]["value"], 1000.0);
 
     let generator = &tracks[1]["children"][0]["media_references"]["DEFAULT_MEDIA"];
@@ -466,4 +468,17 @@ fn keeps_what_otio_cannot_represent_in_metadata() {
     assert_eq!(meta["linked_group"], 7);
     assert_eq!(meta["effects"]["gain_db"]["default"], -6.0);
     assert_eq!(meta["display_color"], "Indigo");
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_paths_become_standard_file_urls() {
+    assert_eq!(
+        file_url(Path::new(r"C:\my clips\è.mov")),
+        "file:///C:/my%20clips/%C3%A8.mov"
+    );
+    assert_eq!(
+        file_url(Path::new(r"\\nas\media\a.mov")),
+        "file://nas/media/a.mov"
+    );
 }

@@ -626,7 +626,13 @@ impl LevelCache {
             state.parts.remove(&key);
         }
         let mut bytes = Vec::new();
-        let mut file = std::fs::File::open(self.path(key)?).ok()?;
+        let path = self.path(key)?;
+        // Windows wants write access to set the date.
+        let mut file = std::fs::File::options()
+            .read(true)
+            .write(cfg!(windows))
+            .open(path)
+            .ok()?;
         file.read_to_end(&mut bytes).ok()?;
         // The prune drops by last use, not by when the file was written.
         let _ = file.set_modified(std::time::SystemTime::now());

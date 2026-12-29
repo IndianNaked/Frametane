@@ -134,6 +134,8 @@ fn build_bundle() -> PathBuf {
     let bundle = root.join(format!("{BUNDLE}.vst3"));
     let (dir, file) = if cfg!(target_os = "macos") {
         ("MacOS".to_string(), BUNDLE.to_string())
+    } else if cfg!(windows) {
+        ("x86_64-win".to_string(), format!("{BUNDLE}.vst3"))
     } else {
         (
             format!("{}-linux", std::env::consts::ARCH),
@@ -173,7 +175,10 @@ fn cdylib_path(cargo_json: &str) -> Option<PathBuf> {
         })
         .flat_map(|m| m["filenames"].as_array().cloned().unwrap_or_default())
         .filter_map(|f| f.as_str().map(PathBuf::from))
-        .find(|p| p.extension().is_some_and(|e| e == "dylib" || e == "so"))
+        .find(|p| {
+            p.extension()
+                .is_some_and(|e| e == "dylib" || e == "so" || e == "dll")
+        })
 }
 
 #[cfg(test)]

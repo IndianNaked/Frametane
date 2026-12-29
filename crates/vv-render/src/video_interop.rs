@@ -14,11 +14,12 @@ use std::sync::{Arc, Mutex};
 #[cfg(not(target_os = "macos"))]
 use wgpu::hal::api::Vulkan;
 
-const VIDEO_EXTENSIONS: [&CStr; 8] = [
+const VIDEO_EXTENSIONS: [&CStr; 9] = [
     ash::khr::video_queue::NAME,
     ash::khr::video_decode_queue::NAME,
     ash::khr::video_decode_h264::NAME,
     ash::khr::video_decode_h265::NAME,
+    ash::khr::video_decode_av1::NAME,
     ash::khr::video_encode_queue::NAME,
     ash::khr::video_encode_h264::NAME,
     ash::khr::video_maintenance1::NAME,

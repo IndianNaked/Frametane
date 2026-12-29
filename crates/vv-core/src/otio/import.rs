@@ -1221,7 +1221,9 @@ fn url_to_path(url: &str, base_dir: &Path) -> Option<PathBuf> {
         }
         return Some(base_dir.join(url));
     };
-    let rest = rest.strip_prefix("localhost").unwrap_or(rest);
+    let rest = rest
+        .strip_prefix("localhost/")
+        .map_or(rest, |_| &rest["localhost".len()..]);
     let mut bytes = Vec::with_capacity(rest.len());
     let mut iter = rest.bytes();
     while let Some(byte) = iter.next() {
@@ -1232,7 +1234,26 @@ fn url_to_path(url: &str, base_dir: &Path) -> Option<PathBuf> {
             bytes.push(byte);
         }
     }
-    Some(PathBuf::from(String::from_utf8(bytes).ok()?))
+    let path = String::from_utf8(bytes).ok()?;
+    #[cfg(windows)]
+    let path = windows_path(&path);
+    Some(PathBuf::from(path))
+}
+
+/// The path of a `file:` URL without its scheme: `/C:/a`, or `server/share`.
+/// Without a drive, one written on another system.
+#[cfg(windows)]
+fn windows_path(url_path: &str) -> String {
+    let is_drive = |path: &str| {
+        let bytes = path.as_bytes();
+        bytes.len() > 1 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
+    };
+    match url_path.strip_prefix('/') {
+        Some(path) if is_drive(path) => path.replace('/', r"\"),
+        Some(_) => url_path.to_owned(),
+        None if is_drive(url_path) => url_path.replace('/', r"\"),
+        None => format!(r"\\{}", url_path.replace('/', r"\")),
+    }
 }
 
 #[cfg(test)]

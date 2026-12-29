@@ -164,7 +164,7 @@ fn parse_cid(hex: &str) -> Result<TUID, String> {
         let pair = std::str::from_utf8(pair).map_err(|_| bad())?;
         *byte = u8::from_str_radix(pair, 16).map_err(|_| bad())? as c_char;
     }
-    Ok(cid)
+    Ok(crate::module::text_order(&cid))
 }
 
 fn ok(res: i32, what: &str) -> Result<(), String> {

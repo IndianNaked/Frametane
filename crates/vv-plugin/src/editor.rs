@@ -25,7 +25,10 @@ mod platform;
 #[cfg(target_os = "linux")]
 #[path = "editor/x11.rs"]
 mod platform;
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(windows)]
+#[path = "editor/win32.rs"]
+mod platform;
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 mod platform {
     use std::ffi::c_void;
     use std::rc::Rc;
@@ -193,6 +196,12 @@ impl Editor {
         let (size, resizable) = unsafe {
             if view.isPlatformTypeSupported(platform::VIEW_TYPE) != kResultTrue {
                 return Err("the plugin editor does not support this platform".into());
+            }
+            // Before the size, which depends on it.
+            #[cfg(windows)]
+            if let Some(scaled) = view.cast::<vst3::Steinberg::IPlugViewContentScaleSupport>() {
+                use vst3::Steinberg::IPlugViewContentScaleSupportTrait;
+                scaled.setContentScaleFactor(platform::content_scale());
             }
             let mut rect = ViewRect {
                 left: 0,

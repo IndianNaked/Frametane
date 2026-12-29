@@ -471,14 +471,8 @@ impl ServerHandler for VenturiServer {
     }
 }
 
-#[cfg(unix)]
 fn protocol_writer(out: ProtocolOut) -> tokio::fs::File {
     tokio::fs::File::from_std(out)
-}
-
-#[cfg(not(unix))]
-fn protocol_writer(_: ProtocolOut) -> tokio::io::Stdout {
-    tokio::io::stdout()
 }
 
 /// Serves MCP on stdin and the protected output until the client

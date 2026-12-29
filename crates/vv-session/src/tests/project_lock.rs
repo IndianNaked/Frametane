@@ -32,7 +32,7 @@ fn a_project_opens_in_one_session_at_a_time() {
     assert_eq!(second.path(), None);
 
     drop(first);
-    assert!(!cfg!(unix) || lock_files(&dir).is_empty());
+    assert!(lock_files(&dir).is_empty());
     second.open(&path).unwrap();
 }
 
@@ -51,7 +51,6 @@ fn saving_over_a_project_open_elsewhere_is_refused() {
     assert!(is_already_open(Session::default().open(&b)));
 }
 
-#[cfg(unix)]
 #[test]
 fn a_session_moving_on_releases_the_project_it_leaves() {
     let dir = TempDir::new("vv-session-lock-switch");
@@ -171,7 +170,6 @@ fn a_file_with_content_in_place_of_the_lock_file_is_not_removed() {
     assert_eq!(std::fs::read_to_string(&taken).unwrap(), "precious");
 }
 
-#[cfg(unix)]
 #[test]
 fn a_file_that_replaced_the_lock_file_is_not_removed() {
     let dir = TempDir::new("vv-session-lock-swapped");

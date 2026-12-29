@@ -35,4 +35,23 @@ fn main() {
             );
         }
     }
+
+    #[cfg(windows)]
+    windows_resources();
+}
+
+/// The icon and the version details Explorer shows.
+#[cfg(windows)]
+fn windows_resources() {
+    let icon = "../../media/icons/windows/venturi-video.ico";
+    println!("cargo:rerun-if-changed={icon}");
+    println!("cargo:rerun-if-changed=build.rs");
+    let mut resources = winresource::WindowsResource::new();
+    resources
+        .set_icon(icon)
+        .set("ProductName", "Venturi")
+        .set("FileDescription", "Venturi video editor");
+    resources
+        .compile()
+        .expect("compiling the Windows resources");
 }

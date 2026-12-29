@@ -1,6 +1,8 @@
 //! egui window: media pool, viewer, properties panel, timeline. The
 //! viewer composes on the GPU the active clips of all the video tracks and passes
 //! the texture to egui-wgpu without readback (plans/REFACTOR_PIPELINE.md B2).
+// No console window next to the editor's; see `attach_console`.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 #[macro_use]
 extern crate rust_i18n;
@@ -5377,6 +5379,12 @@ fn app_icon() -> Option<egui::IconData> {
 fn main() -> eframe::Result<()> {
     env_logger::init();
 
+    #[cfg(windows)]
+    {
+        attach_console();
+        // SAFETY: no other thread started yet.
+        unsafe { disable_broken_overlay() };
+    }
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("mcp") {
         run_mcp_command(&args[1..]);
@@ -5499,6 +5507,26 @@ fn main() -> eframe::Result<()> {
             Ok(Box::new(app))
         }),
     )
+}
+
+/// Keeps FPS Monitor's Vulkan layer out of this process: it crashes any program
+/// with more than one Vulkan device, as an encoder or a compositor adds.
+///
+/// # Safety
+/// No other thread may be running.
+#[cfg(windows)]
+unsafe fn disable_broken_overlay() {
+    // The switch its manifest declares.
+    unsafe { std::env::set_var("DISABLE_LAYER", "1") };
+}
+
+/// A release build has no console of its own: started from a terminal, its
+/// messages go there. Streams already redirected (an MCP client's pipes) stay.
+#[cfg(windows)]
+fn attach_console() {
+    use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
+    // SAFETY: fails without harm when there is no console, or already one.
+    unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
 }
 
 /// The UI's device, opened with Vulkan video decode when the Playback

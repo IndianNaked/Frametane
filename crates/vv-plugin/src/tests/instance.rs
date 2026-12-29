@@ -807,6 +807,8 @@ fn the_audio_guard_releases_busy_on_panic() {
 }
 
 #[test]
+// The SDK enums are unsigned, except with MSVC.
+#[allow(clippy::unnecessary_cast)]
 fn process_mode_maps_to_the_sdk_constants() {
     use vst3::Steinberg::Vst::ProcessModes_;
     assert_eq!(ProcessMode::Realtime.sdk(), ProcessModes_::kRealtime as i32);

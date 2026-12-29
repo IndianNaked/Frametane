@@ -280,8 +280,9 @@ fn time_range(start: FrameIdx, duration: FrameIdx, fps: Rational) -> Value {
 
 fn file_url(path: &Path) -> String {
     let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-    let mut url = String::from("file://");
-    for byte in absolute.to_string_lossy().bytes() {
+    let text = absolute.to_string_lossy();
+    let (mut url, rest) = url_start(&text);
+    for byte in rest.bytes() {
         match byte {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b'/' => {
                 url.push(byte as char)
@@ -290,6 +291,22 @@ fn file_url(path: &Path) -> String {
         }
     }
     url
+}
+
+#[cfg(not(windows))]
+fn url_start(path: &str) -> (String, std::borrow::Cow<'_, str>) {
+    ("file://".to_owned(), path.into())
+}
+
+/// `C:\a` is `file:///C:/a`, `\\server\share` is `file://server/share`.
+#[cfg(windows)]
+fn url_start(path: &str) -> (String, std::borrow::Cow<'_, str>) {
+    let path = path.strip_prefix(r"\\?\").unwrap_or(path);
+    if let Some(share) = path.strip_prefix(r"\\").or(path.strip_prefix(r"UNC\")) {
+        return ("file://".to_owned(), share.replace('\\', "/").into());
+    }
+    let (drive, rest) = path.split_at(path.find(':').map_or(0, |colon| colon + 1));
+    (format!("file:///{drive}"), rest.replace('\\', "/").into())
 }
 
 #[cfg(test)]

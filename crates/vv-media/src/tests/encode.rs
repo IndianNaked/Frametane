@@ -129,7 +129,7 @@ fn encodes_with_every_available_codec_and_preset_choice() {
 /// reject a sound encoder.
 #[test]
 fn x264_passes_the_color_check() {
-    assert_eq!(VideoCodec::X264.check_colors().unwrap(), None);
+    assert_eq!(VideoCodec::X264.check_colors(false).unwrap(), None);
     assert!(VideoCodec::X264.is_available());
 }
 
@@ -181,4 +181,23 @@ fn vulkan_upload_keeps_its_picture_when_the_next_one_is_written() {
         wrong.is_empty(),
         "pictures overwritten after their upload: {wrong:?}"
     );
+}
+
+#[test]
+fn the_file_lasts_until_the_end_of_its_last_frame() {
+    let dir = crate::test_support::TempDir::new("vv-media-encode-duration");
+    let path = dir.join("five.mp4");
+    let fps = vv_core::Rational::new(25, 1);
+    let mut encoder = Encoder::new(&path, 16, 16, fps, &VideoSettings::default(), None).unwrap();
+    for _ in 0..5 {
+        encoder
+            .write_video_frame(&solid_i420(16, 16, CHECK_COLOR))
+            .unwrap();
+    }
+    encoder.finish().unwrap();
+
+    let input = ffmpeg::format::input(&path).unwrap();
+    let stream = input.streams().next().unwrap();
+    let seconds = stream.duration() as f64 * f64::from(stream.time_base());
+    assert!((seconds - 0.2).abs() < 1e-6, "{seconds}");
 }

@@ -43,6 +43,8 @@ sudo apt install \
   libasound2-dev
 ```
 
+On Windows see [Building on Windows](#building-on-windows).
+
 ### libav version
 
 If your system has a different version than the one linked against, e.g.:
@@ -90,6 +92,37 @@ scripts/fetch-onnxruntime.sh "${CARGO_TARGET_DIR:-target}/lib/venturi"
 It is not linked because the prebuilt static library needs a CPU with BMI2
 even to start the app. `vv-transcribe` also has `parakeet-cuda`, for NVIDIA
 GPUs through CUDA, which does link it.
+
+## Building on Windows
+
+Windows 10/11 x64, with:
+
+- **Visual Studio** 2022 or newer, or its Build Tools, with the "Desktop
+  development with C++" workload (MSVC and the Windows SDK)
+- **[rustup](https://rustup.rs)**; `rustup toolchain install` the version
+  pinned in `scripts/windows-env.ps1`
+- a GPU driver with Vulkan
+
+FFmpeg and libclang are downloaded by a script, at pinned versions with
+checked hashes, into `.windows-deps`. In PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1  # once
+. .\scripts\windows-env.ps1                                       # in each shell
+cargo run -p vv-app
+```
+
+To package a release, a folder that runs from anywhere and its `.zip`, in
+`target\windows`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1
+```
+
+`-Profile fast-release` builds it quicker, for local tests. The package is not
+signed, so SmartScreen may warn about it on other machines.
+
+`parakeet-webgpu` has no Windows setup yet.
 
 ## Run
 

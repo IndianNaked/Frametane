@@ -114,20 +114,7 @@ fn device_ref(device: &HwDevice) -> Option<*mut ffi::AVBufferRef> {
             HwDevice::Vulkan(Some(name)) => std::ffi::CString::new(name.as_str()).ok(),
             _ => None,
         };
-        let mut buf = std::ptr::null_mut();
-        // SAFETY: `buf` receives a new reference on success only.
-        let ret = unsafe {
-            ffi::av_hwdevice_ctx_create(
-                &mut buf,
-                device.device_type(),
-                name.as_ref().map_or(std::ptr::null(), |n| n.as_ptr()),
-                std::ptr::null_mut(),
-                0,
-            )
-        };
-        if ret < 0 {
-            return None;
-        }
+        let mut buf = create_device(device.device_type(), name.as_deref()).ok()?;
         // SAFETY: a device just created, of `device`'s type.
         if !unsafe { can_decode(buf) } {
             unsafe { ffi::av_buffer_unref(&mut buf) };
@@ -137,6 +124,97 @@ fn device_ref(device: &HwDevice) -> Option<*mut ffi::AVBufferRef> {
     });
     // SAFETY: the stored reference stays valid for the whole process.
     created.as_ref().map(|d| unsafe { ffi::av_buffer_ref(d.0) })
+}
+
+/// A new device of FFmpeg's, owned by the caller.
+pub(crate) fn create_device(
+    device_type: ffi::AVHWDeviceType,
+    name: Option<&CStr>,
+) -> Result<*mut ffi::AVBufferRef, ffmpeg::Error> {
+    let mut buf = std::ptr::null_mut();
+    // SAFETY: `buf` receives a new reference on success only.
+    let ret = unsafe {
+        ffi::av_hwdevice_ctx_create(
+            &mut buf,
+            device_type,
+            name.map_or(std::ptr::null(), CStr::as_ptr),
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    if ret < 0 {
+        return Err(ret.into());
+    }
+    #[cfg(windows)]
+    if device_type == ffi::AVHWDeviceType::AV_HWDEVICE_TYPE_VULKAN {
+        // SAFETY: the Vulkan device just created.
+        return unsafe { without_host_image_copy(buf) };
+    }
+    Ok(buf)
+}
+
+/// The same VkDevice in a context that does not know of host image copies:
+/// with them FFmpeg puts every surface in host-visible video memory, which
+/// AMD's Windows driver refuses to allocate. Uploads go through a buffer.
+///
+/// # Safety
+/// `original` must be a reference to a Vulkan device context, given up here.
+#[cfg(windows)]
+unsafe fn without_host_image_copy(
+    mut original: *mut ffi::AVBufferRef,
+) -> Result<*mut ffi::AVBufferRef, ffmpeg::Error> {
+    struct Owner {
+        original: *mut ffi::AVBufferRef,
+        extensions: Vec<*const std::ffi::c_char>,
+    }
+    unsafe extern "C" fn free(ctx: *mut ffi::AVHWDeviceContext) {
+        // SAFETY: set below, freed once with the context.
+        unsafe {
+            let mut owner = Box::from_raw((*ctx).user_opaque as *mut Owner);
+            ffi::av_buffer_unref(&mut owner.original);
+        }
+    }
+    unsafe {
+        let mut buf = ffi::av_hwdevice_ctx_alloc(ffi::AVHWDeviceType::AV_HWDEVICE_TYPE_VULKAN);
+        if buf.is_null() {
+            ffi::av_buffer_unref(&mut original);
+            return Err(ffmpeg::Error::Other {
+                errno: ffmpeg::error::ENOMEM,
+            });
+        }
+        let from = &*((*original).data as *const ffi::AVHWDeviceContext);
+        let from = &*(from.hwctx as *const ffi::AVVulkanDeviceContext);
+        let extensions = (0..from.nb_enabled_dev_extensions as usize)
+            .map(|i| *from.enabled_dev_extensions.add(i))
+            .filter(|&name| CStr::from_ptr(name) != c"VK_EXT_host_image_copy")
+            .collect();
+        let owner = Box::new(Owner {
+            original,
+            extensions,
+        });
+        let ctx = &mut *((*buf).data as *mut ffi::AVHWDeviceContext);
+        let vk = &mut *(ctx.hwctx as *mut ffi::AVVulkanDeviceContext);
+        vk.alloc = from.alloc;
+        vk.get_proc_addr = from.get_proc_addr;
+        vk.inst = from.inst;
+        vk.phys_dev = from.phys_dev;
+        vk.act_dev = from.act_dev;
+        vk.device_features = from.device_features;
+        vk.enabled_inst_extensions = from.enabled_inst_extensions;
+        vk.nb_enabled_inst_extensions = from.nb_enabled_inst_extensions;
+        vk.enabled_dev_extensions = owner.extensions.as_ptr();
+        vk.nb_enabled_dev_extensions = owner.extensions.len() as i32;
+        vk.qf = from.qf;
+        vk.nb_qf = from.nb_qf;
+        ctx.user_opaque = Box::into_raw(owner) as *mut _;
+        ctx.free = Some(free);
+        let ret = ffi::av_hwdevice_ctx_init(buf);
+        if ret < 0 {
+            ffi::av_buffer_unref(&mut buf);
+            return Err(ret.into());
+        }
+        Ok(buf)
+    }
 }
 
 /// A Vulkan device opens without video decode queues too (Asahi's
@@ -194,17 +272,16 @@ pub(crate) struct HwState {
 /// Sets up `ctx` for the first of `devices` that the codec supports and
 /// that opens. FFmpeg's default `get_format` picks the HW format of the
 /// device in `hw_device_ctx`, and a software one if the hwaccel refuses.
+/// `ctx` must then be opened with the codec returned.
 ///
 /// # Safety
 /// `ctx` must be a valid decoder context not opened yet.
 pub(crate) unsafe fn attach(
     ctx: *mut ffi::AVCodecContext,
     devices: &[HwDevice],
-) -> Option<HwState> {
-    let codec = unsafe { ffi::avcodec_find_decoder((*ctx).codec_id) };
-    if codec.is_null() {
-        return None;
-    }
+) -> Option<(HwState, ffmpeg::Codec)> {
+    // SAFETY: a plain field, filled from the stream parameters.
+    let codec_id = unsafe { (*ctx).codec_id };
     // SAFETY: a plain field, filled from the stream parameters.
     let stream_format = unsafe { (*ctx).pix_fmt };
     for device in devices {
@@ -220,7 +297,7 @@ pub(crate) unsafe fn attach(
         {
             continue;
         }
-        let Some(pix_fmt) = hw_pix_fmt(codec, device.device_type()) else {
+        let Some((codec, pix_fmt)) = hw_codec(codec_id, device.device_type()) else {
             continue;
         };
         let Some(buf) = device_ref(device) else {
@@ -231,12 +308,32 @@ pub(crate) unsafe fn attach(
             // The decoder holds a frame (`Decoder::pending`) while it decodes on.
             (*ctx).extra_hw_frames = EXTRA_HW_FRAMES;
         }
-        return Some(HwState {
+        let state = HwState {
             pix_fmt,
             device: device.clone(),
-        });
+        };
+        // SAFETY: one of FFmpeg's static codecs.
+        return Some((state, unsafe { ffmpeg::Codec::wrap(codec) }));
     }
     None
+}
+
+/// The default decoder of `codec_id` if it can use the device, else any that
+/// can: AV1's default is dav1d, which has no hwaccel.
+fn hw_codec(
+    codec_id: ffi::AVCodecID,
+    device_type: ffi::AVHWDeviceType,
+) -> Option<(*const ffi::AVCodec, ffi::AVPixelFormat)> {
+    let mut iter = std::ptr::null_mut();
+    // SAFETY: the codecs are static, and the list ends with a null.
+    let all = std::iter::from_fn(|| unsafe { ffi::av_codec_iterate(&mut iter).as_ref() })
+        .filter(|c| c.id == codec_id && unsafe { ffi::av_codec_is_decoder(*c) } != 0)
+        .map(std::ptr::from_ref);
+    let default = unsafe { ffi::avcodec_find_decoder(codec_id) };
+    std::iter::once(default)
+        .filter(|codec| !codec.is_null())
+        .chain(all)
+        .find_map(|codec| Some((codec, hw_pix_fmt(codec, device_type)?)))
 }
 
 fn hw_pix_fmt(

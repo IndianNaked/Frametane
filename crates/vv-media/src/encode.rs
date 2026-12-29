@@ -111,18 +111,25 @@ impl VideoCodec {
     /// An encoder that opens but writes wrong colors is left out too: ANV's
     /// experimental encode on Gen9 drops the Cr plane.
     pub fn is_available(self) -> bool {
-        *AVAILABLE[self as usize].get_or_init(|| {
+        self.check() != Check::Failed
+    }
+
+    fn check(self) -> Check {
+        *CHECKS[self as usize].get_or_init(|| {
             crate::probe::ensure_init();
-            match self.check_colors() {
-                Ok(None) => true,
+            match self.check_colors(false) {
+                Ok(None) => Check::Passed,
+                Ok(Some(_)) if self == Self::Vulkan && matches!(self.check_colors(true), Ok(None)) => {
+                    Check::PassedWithFlatScaling
+                }
                 Ok(Some(got)) => {
                     eprintln!(
                         "{} encodes {CHECK_COLOR:?} as {got:?}: not offered, the export stays on the CPU",
                         self.ffmpeg_name()
                     );
-                    false
+                    Check::Failed
                 }
-                Err(_) => false,
+                Err(_) => Check::Failed,
             }
         })
     }
@@ -131,8 +138,8 @@ impl VideoCodec {
     /// on a thread, `None` until it is done.
     pub fn availability(self) -> Option<bool> {
         static STARTED: [AtomicBool; 4] = [const { AtomicBool::new(false) }; 4];
-        if let Some(&available) = AVAILABLE[self as usize].get() {
-            return Some(available);
+        if let Some(&check) = CHECKS[self as usize].get() {
+            return Some(check != Check::Failed);
         }
         if !STARTED[self as usize].swap(true, Ordering::Relaxed) {
             std::thread::spawn(move || self.is_available());
@@ -142,7 +149,7 @@ impl VideoCodec {
 
     /// Encodes and decodes back a solid `CHECK_COLOR`: the YUV it came back
     /// as if it is not the same.
-    fn check_colors(self) -> Result<Option<[u8; 3]>, crate::MediaError> {
+    fn check_colors(self, flat_scaling: bool) -> Result<Option<[u8; 3]>, crate::MediaError> {
         const SIZE: usize = 256;
         let settings = VideoSettings::for_codec(self);
         let path = std::env::temp_dir().join(format!(
@@ -151,7 +158,9 @@ impl VideoCodec {
         ));
         let checked = (|| {
             let fps = vv_core::Rational::new(25, 1);
-            let mut encoder = Encoder::new(&path, SIZE as u32, SIZE as u32, fps, &settings, None)?;
+            let size = SIZE as u32;
+            let mut encoder =
+                Encoder::open(&path, size, size, fps, &settings, None, None, flat_scaling)?;
             let frame = solid_i420(SIZE, SIZE, CHECK_COLOR);
             for _ in 0..5 {
                 encoder.write_video_frame(&frame)?;
@@ -174,7 +183,16 @@ impl VideoCodec {
     }
 }
 
-static AVAILABLE: [OnceLock<bool>; 4] = [const { OnceLock::new() }; 4];
+/// The outcome of trying an encoder out.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Check {
+    Passed,
+    /// Only with the headers corrected (see `h264_headers`).
+    PassedWithFlatScaling,
+    Failed,
+}
+
+static CHECKS: [OnceLock<Check>; 4] = [const { OnceLock::new() }; 4];
 
 /// Red in BT.709 limited range: Y, U and V all far from each other and from
 /// the neutral 128, so a swapped or missing chroma plane shows.
@@ -269,7 +287,89 @@ struct VideoState {
     nv12: Option<ffmpeg::frame::Video>,
     /// A Vulkan encoder's frames are on the device it was given.
     on_shared_device: bool,
+    /// Whether the headers must be corrected (see `h264_headers`).
+    flat_scaling: bool,
     upload_time: std::time::Duration,
+}
+
+impl VideoState {
+    fn drain(&mut self, octx: &mut format::context::Output) -> Result<(), crate::MediaError> {
+        let flat_scaling = self.flat_scaling;
+        drain_packets_with(
+            octx,
+            &mut self.encoder,
+            self.stream_index,
+            self.time_base,
+            self.ost_time_base,
+            |packet| {
+                // Without one, the MP4 ends where its last frame starts and
+                // players leave that frame out.
+                if packet.duration() == 0 {
+                    packet.set_duration(1);
+                }
+                // The headers are repeated in front of each keyframe.
+                if flat_scaling && packet.is_key() {
+                    flatten_packet(packet)
+                } else {
+                    Ok(())
+                }
+            },
+        )
+    }
+}
+
+/// Corrects the headers `parameters` carries (see `h264_headers`).
+///
+/// # Safety
+/// `parameters` must be valid and not in use elsewhere.
+unsafe fn flatten_extradata(
+    parameters: *mut ffmpeg::ffi::AVCodecParameters,
+) -> Result<(), crate::MediaError> {
+    use ffmpeg::ffi;
+    unsafe {
+        let parameters = &mut *parameters;
+        if parameters.extradata.is_null() {
+            return Ok(());
+        }
+        let old = std::slice::from_raw_parts(
+            parameters.extradata,
+            parameters.extradata_size.max(0) as usize,
+        );
+        let Some(new) = crate::h264_headers::with_flat_scaling(old) else {
+            return Ok(());
+        };
+        let data =
+            ffi::av_mallocz(new.len() + ffi::AV_INPUT_BUFFER_PADDING_SIZE as usize) as *mut u8;
+        if data.is_null() {
+            return Err(ffmpeg::Error::Other {
+                errno: ffmpeg::error::ENOMEM,
+            }
+            .into());
+        }
+        std::ptr::copy_nonoverlapping(new.as_ptr(), data, new.len());
+        ffi::av_freep(&mut parameters.extradata as *mut _ as *mut _);
+        parameters.extradata = data;
+        parameters.extradata_size = new.len() as i32;
+    }
+    Ok(())
+}
+
+fn flatten_packet(packet: &mut ffmpeg::Packet) -> Result<(), crate::MediaError> {
+    use ffmpeg::packet::{Mut, Ref};
+    let Some(data) = packet
+        .data()
+        .and_then(crate::h264_headers::with_flat_scaling)
+    else {
+        return Ok(());
+    };
+    let mut fixed = ffmpeg::Packet::copy(&data);
+    // SAFETY: two valid packets.
+    let ret = unsafe { ffmpeg::ffi::av_packet_copy_props(fixed.as_mut_ptr(), packet.as_ptr()) };
+    if ret < 0 {
+        return Err(ffmpeg::Error::from(ret).into());
+    }
+    *packet = fixed;
+    Ok(())
 }
 
 /// The frame pool of a Vulkan encoder on a shared device, for whoever
@@ -359,6 +459,22 @@ impl Encoder {
         audio: Option<(u32, u16, &AudioSettings)>,
         vulkan: Option<&crate::hw::SharedVulkanDevice>,
     ) -> Result<Self, crate::MediaError> {
+        let flat_scaling = video.codec == VideoCodec::Vulkan
+            && video.codec.check() == Check::PassedWithFlatScaling;
+        Self::open(path, width, height, fps, video, audio, vulkan, flat_scaling)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn open(
+        path: &Path,
+        width: u32,
+        height: u32,
+        fps: vv_core::Rational,
+        video: &VideoSettings,
+        audio: Option<(u32, u16, &AudioSettings)>,
+        vulkan: Option<&crate::hw::SharedVulkanDevice>,
+        flat_scaling: bool,
+    ) -> Result<Self, crate::MediaError> {
         crate::probe::ensure_init();
 
         let mut octx = format::output(path)?;
@@ -370,6 +486,10 @@ impl Encoder {
         let mut video_ost = octx.add_stream(video_encoder.codec())?;
         let video_stream_index = video_ost.index();
         video_ost.set_parameters(&video_encoder);
+        if flat_scaling {
+            // SAFETY: the parameters just set, not read by anyone else yet.
+            unsafe { flatten_extradata((*video_ost.as_mut_ptr()).codecpar)? };
+        }
 
         // --- audio: AAC (optional) ---
         let audio_state = match audio {
@@ -469,6 +589,7 @@ impl Encoder {
             next_pts: 0,
             nv12,
             on_shared_device,
+            flat_scaling,
             upload_time: std::time::Duration::ZERO,
         };
 
@@ -543,14 +664,9 @@ impl Encoder {
         frame.set_kind(ffmpeg::picture::Type::None);
         video.encoder.send_frame(&frame)?;
         video.next_pts += 1;
-        drain_packets(
-            &mut self.octx,
-            &mut video.encoder,
-            video.stream_index,
-            video.time_base,
-            video.ost_time_base,
-        )
+        video.drain(&mut self.octx)
     }
+
     /// `samples`: interleaved f32 PCM, already at the sample rate/channels declared
     /// in `new`. Buffers internally at AAC frame boundaries
     /// (`frame_size`); no-op if the project has no audio.
@@ -576,14 +692,7 @@ impl Encoder {
     /// padded with silence: native AAC only accepts frames of `frame_size`.
     pub fn finish(mut self) -> Result<(), crate::MediaError> {
         self.video.encoder.send_eof()?;
-        let video = &mut self.video;
-        drain_packets(
-            &mut self.octx,
-            &mut video.encoder,
-            video.stream_index,
-            video.time_base,
-            video.ost_time_base,
-        )?;
+        self.video.drain(&mut self.octx)?;
 
         if let Some(mut audio) = self.audio.take() {
             if !audio.pending.is_empty() {
@@ -747,17 +856,7 @@ fn vulkan_frames(
         let on_shared = shared.is_some();
         let mut device = match shared {
             Some(device) => device,
-            None => {
-                let mut device = std::ptr::null_mut();
-                check(ffi::av_hwdevice_ctx_create(
-                    &mut device,
-                    ffi::AVHWDeviceType::AV_HWDEVICE_TYPE_VULKAN,
-                    std::ptr::null(),
-                    std::ptr::null_mut(),
-                    0,
-                ))?;
-                device
-            }
+            None => crate::hw::create_device(ffi::AVHWDeviceType::AV_HWDEVICE_TYPE_VULKAN, None)?,
         };
         let mut frames = ffi::av_hwframe_ctx_alloc(device);
         // The frames context holds its own reference to the device.
@@ -849,8 +948,27 @@ pub(crate) fn drain_packets(
     time_base: ffmpeg::Rational,
     ost_time_base: ffmpeg::Rational,
 ) -> Result<(), crate::MediaError> {
+    drain_packets_with(
+        octx,
+        encoder,
+        stream_index,
+        time_base,
+        ost_time_base,
+        |_| Ok(()),
+    )
+}
+
+fn drain_packets_with(
+    octx: &mut format::context::Output,
+    encoder: &mut encoder::Encoder,
+    stream_index: usize,
+    time_base: ffmpeg::Rational,
+    ost_time_base: ffmpeg::Rational,
+    mut edit: impl FnMut(&mut ffmpeg::Packet) -> Result<(), crate::MediaError>,
+) -> Result<(), crate::MediaError> {
     let mut packet = ffmpeg::Packet::empty();
     while encoder.receive_packet(&mut packet).is_ok() {
+        edit(&mut packet)?;
         packet.set_stream(stream_index);
         packet.rescale_ts(time_base, ost_time_base);
         packet.write_interleaved(octx)?;

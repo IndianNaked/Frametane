@@ -1,4 +1,4 @@
-use super::{LoadError, Registry, c_str, cached, linux_binary, sdk_arch_dir, so_file_name};
+use super::{LoadError, Registry, c_str, cached, linux_binary, sdk_arch_dir};
 use std::ffi::c_char;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -199,8 +199,11 @@ fn the_so_name_keeps_the_stem_bytes() {
     use std::ffi::OsStr;
     use std::os::unix::ffi::{OsStrExt, OsStringExt};
     let raw = OsStr::from_bytes(b"Caf\xe9");
-    assert_eq!(so_file_name(raw).into_vec(), b"Caf\xe9.so");
-    assert_eq!(so_file_name(OsStr::new("Gain")), OsStr::new("Gain.so"));
+    assert_eq!(super::so_file_name(raw).into_vec(), b"Caf\xe9.so");
+    assert_eq!(
+        super::so_file_name(OsStr::new("Gain")),
+        OsStr::new("Gain.so")
+    );
 }
 
 #[test]

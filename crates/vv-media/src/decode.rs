@@ -233,10 +233,11 @@ impl Decoder {
             };
             crate::hw::Lease::take(bytes, priority)
         };
-        let hw = lease
+        let (hw, hw_codec) = lease
             .as_ref()
             // SAFETY: the context is not opened yet.
-            .and_then(|_| unsafe { crate::hw::attach(decoder_ctx.as_mut_ptr(), hw) });
+            .and_then(|_| unsafe { crate::hw::attach(decoder_ctx.as_mut_ptr(), hw) })
+            .unzip();
         let lease = lease.filter(|_| hw.is_some());
         // Multithreaded decode: a seek decodes from the last keyframe up to
         // the target, in parallel it is much faster.
@@ -244,7 +245,10 @@ impl Decoder {
             kind: ffmpeg::threading::Type::Frame,
             count: if hw.is_some() { 1 } else { software_threads },
         });
-        let decoder = decoder_ctx.video()?;
+        let decoder = match hw_codec {
+            Some(codec) => decoder_ctx.open_as(codec)?.video()?,
+            None => decoder_ctx.video()?,
+        };
 
         Ok(Self {
             path: path.to_path_buf(),

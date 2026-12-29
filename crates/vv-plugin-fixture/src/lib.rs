@@ -1,5 +1,7 @@
 //! A stereo gain VST3 used as a host test fixture. The VST3 API is raw FFI, so
 //! the trait impls are unsafe by nature; nothing here may panic across it.
+// The SDK enums are unsigned, except with MSVC.
+#![allow(clippy::unnecessary_cast)]
 use std::ffi::{CString, c_char, c_void};
 use std::ptr;
 use std::sync::Mutex;
@@ -11,90 +13,103 @@ use vst3::{Class, ComPtr, ComRef, ComWrapper};
 
 const PLUGIN_NAME: &str = "Venturi Test Gain";
 const VENDOR: &str = "Venturi";
+/// The TUID whose text form is the hex of `text`: Windows keeps the first
+/// three fields of the GUID little-endian.
+const fn cid(t: TUID) -> TUID {
+    if cfg!(windows) {
+        [
+            t[3], t[2], t[1], t[0], t[5], t[4], t[7], t[6], t[8], t[9], t[10], t[11], t[12], t[13],
+            t[14], t[15],
+        ]
+    } else {
+        t
+    }
+}
+
 // ASCII "VVTESTGAN" then zeros and a trailing 1: hex 56565445535447414E00000000000001.
-const CID: TUID = [
+const CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 1,
-];
+]);
 // Split variant: a processor-only component and its separate controller object.
-const SPLIT_CID: TUID = [
+const SPLIT_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 2,
-];
-const SPLIT_CONTROLLER_CID: TUID = [
+]);
+const SPLIT_CONTROLLER_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 3,
-];
+]);
 // Single-component variant whose setProcessing returns kNotImplemented, like the SDK default.
-const NOT_IMPL_CID: TUID = [
+const NOT_IMPL_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 4,
-];
+]);
 // Same, returning kResultFalse.
-const FALSE_CID: TUID = [
+const FALSE_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 5,
-];
+]);
 // Single component whose state also reports how many distinct parameter ids (1..128) it received.
-const COUNTING_CID: TUID = [
+const COUNTING_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 6,
-];
+]);
 // Single component that writes its input peak to output parameter 1 every block.
-const METER_CID: TUID = [
+const METER_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 7,
-];
+]);
 // Single component that reports a latency of 64 only once it was reactivated.
-const LATENCY_CID: TUID = [
+const LATENCY_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 8,
-];
+]);
 // The next three record their lifecycle calls in `lifecycle_log_path(cid)`:
 // mono-only (rejects the stereo bus), rejecting setupProcessing, and well-behaved.
-const MONO_CID: TUID = [
+const MONO_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 9,
-];
-const SETUP_FAIL_CID: TUID = [
+]);
+const SETUP_FAIL_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 10,
-];
-const LOGGED_CID: TUID = [
+]);
+const LOGGED_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 11,
-];
+]);
 // Logged, and raises restartComponent(kLatencyChanged) from inside setActive(1).
-const RESTART_CID: TUID = [
+const RESTART_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 12,
-];
+]);
 // Its component getState fails while `state_fail_marker()` exists.
-const STATE_FAIL_CID: TUID = [
+const STATE_FAIL_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 13,
-];
+]);
 // Reports MANY_METERS parameters and writes all of them as outputs every block.
-const MANY_METERS_CID: TUID = [
+const MANY_METERS_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 14,
-];
+]);
 // Declares a sidechain input and an aux output next to the main buses; the first
 // output sample reports what process received (see `report_buses`).
-const AUX_CID: TUID = [
+const AUX_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 15,
-];
+]);
 // Declares an aux pair but only accepts the main buses, whose default is mono.
-const LEGACY_CID: TUID = [
+const LEGACY_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 16,
-];
+]);
 // Raises restartComponent(kLatencyChanged) from inside process.
-const PROCESS_RESTART_CID: TUID = [
+const PROCESS_RESTART_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 17,
-];
+]);
 // Logged, and refuses every activation after the first.
-const REACTIVATE_FAIL_CID: TUID = [
+const REACTIVATE_FAIL_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 18,
-];
+]);
 // Reports a latency of 64 once reactivated, and raises restartComponent(kLatencyChanged)
 // from inside setState.
-const SET_STATE_RESTART_CID: TUID = [
+const SET_STATE_RESTART_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 19,
-];
+]);
 // Split variant whose processor starts at 0.25 while its controller reports 0.5.
-const SPLIT_PRESET_CID: TUID = [
+const SPLIT_PRESET_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 20,
-];
+]);
 // Calls performEdit(0, 0.25) from inside process.
-const PROCESS_EDIT_CID: TUID = [
+const PROCESS_EDIT_CID: TUID = cid([
     0x56, 0x56, 0x54, 0x45, 0x53, 0x54, 0x47, 0x41, 0x4E, 0, 0, 0, 0, 0, 0, 21,
-];
+]);
 const MANY_METERS: u32 = 100;
 const REACTIVATED_LATENCY: u32 = 64;
 const DEFAULT_NORMALIZED: f64 = 0.5;
@@ -884,5 +899,17 @@ extern "C" fn ModuleEntry(_library_handle: *mut c_void) -> bool {
 #[cfg(target_os = "linux")]
 #[unsafe(no_mangle)]
 extern "C" fn ModuleExit() -> bool {
+    true
+}
+
+#[cfg(windows)]
+#[unsafe(no_mangle)]
+extern "C" fn InitDll() -> bool {
+    true
+}
+
+#[cfg(windows)]
+#[unsafe(no_mangle)]
+extern "C" fn ExitDll() -> bool {
     true
 }

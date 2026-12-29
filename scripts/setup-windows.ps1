@@ -1,0 +1,66 @@
+# Downloads the pinned Windows build dependencies into .windows-deps:
+#   - FFmpeg shared libraries, headers and MSVC import libraries (GPL build,
+#     with libx264, librubberband, AMF, NVENC and Vulkan video)
+#   - libclang, for ffmpeg-sys-next's bindgen
+# Needs no administrator rights. Rust and the Visual Studio C++ build tools
+# are expected to be installed already.
+#
+# Usage: powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$Deps = Join-Path (Split-Path -Parent $PSScriptRoot) '.windows-deps'
+
+$Packages = @(
+    @{
+        Name   = 'ffmpeg'
+        Id     = 'ffmpeg-9.0.2-full_build-shared'
+        Url    = 'https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-full_build-shared.zip'
+        Sha256 = '8d31e162f1616e37aab3fa2db991b97e1b8dbeb1c8465fd81a81be16ff91b328'
+        # The archive has a single top-level folder.
+        Root   = 'ffmpeg-9.0.2-full_build-shared'
+        Check  = 'include\libavcodec\avcodec.h'
+    },
+    @{
+        Name   = 'libclang'
+        Id     = 'libclang-18.1.1'
+        Url    = 'https://files.pythonhosted.org/packages/0b/2d/3f480b1e1d31eb3d6de5e3ef641954e5c67430d5ac93b7fa7e07589576c7/libclang-18.1.1-py2.py3-none-win_amd64.whl'
+        Sha256 = '4dd2d3b82fab35e2bf9ca717d7b63ac990a3519c7e312f19fa8e86dcc712f7fb'
+        Root   = 'libclang-18.1.1.data\platlib\clang\native'
+        Check  = 'libclang.dll'
+    }
+)
+
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+New-Item -ItemType Directory -Force $Deps | Out-Null
+
+foreach ($p in $Packages) {
+    $target = Join-Path $Deps $p.Name
+    $stamp = Join-Path $target '.stamp'
+    if ((Test-Path $stamp) -and ((Get-Content $stamp -Raw).Trim() -eq $p.Id)) {
+        Write-Host "$($p.Id): already installed"
+        continue
+    }
+    $archive = Join-Path $Deps "$($p.Id).zip"
+    $unpacked = Join-Path $Deps "$($p.Id).tmp"
+    Write-Host "$($p.Id): downloading"
+    Invoke-WebRequest -UseBasicParsing $p.Url -OutFile $archive
+    $hash = (Get-FileHash $archive -Algorithm SHA256).Hash
+    if ($hash -ne $p.Sha256) {
+        Remove-Item $archive
+        throw "$($p.Id): SHA-256 is $hash, expected $($p.Sha256)"
+    }
+    foreach ($dir in $unpacked, $target) {
+        if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
+    }
+    [IO.Compression.ZipFile]::ExtractToDirectory($archive, $unpacked)
+    Move-Item (Join-Path $unpacked $p.Root) $target
+    Remove-Item -Recurse -Force $unpacked
+    Remove-Item $archive
+    if (-not (Test-Path (Join-Path $target $p.Check))) {
+        throw "$($p.Id): $($p.Check) is missing from the archive"
+    }
+    Set-Content $stamp $p.Id
+    Write-Host "$($p.Id): installed"
+}

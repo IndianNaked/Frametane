@@ -99,7 +99,7 @@ fn real_path(path: &Path) -> Option<PathBuf> {
 /// empty: one with content was somebody's before we locked it. Never true
 /// where files cannot be told apart: a lock file left behind does no harm.
 fn is_lock_file(file: &File, path: &Path) -> bool {
-    cfg!(unix)
+    cfg!(any(unix, windows))
         && file.metadata().is_ok_and(|m| m.len() == 0)
         && std::fs::symlink_metadata(path).is_ok_and(|m| m.is_file())
         && is_file_at(file, path)
@@ -114,7 +114,29 @@ fn is_file_at(file: &File, path: &Path) -> bool {
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn is_file_at(file: &File, path: &Path) -> bool {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+    };
+    let id = |file: &File| {
+        let mut info = BY_HANDLE_FILE_INFORMATION::default();
+        // SAFETY: an open file's handle, and a struct the call fills.
+        let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } != 0;
+        ok.then_some((
+            info.dwVolumeSerialNumber,
+            info.nFileIndexHigh,
+            info.nFileIndexLow,
+        ))
+    };
+    match (id(file), File::open(path).ok().as_ref().and_then(id)) {
+        (Some(a), Some(b)) => a == b,
+        _ => false,
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
 fn is_file_at(_file: &File, _path: &Path) -> bool {
     true
 }

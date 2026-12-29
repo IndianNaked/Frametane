@@ -8,6 +8,7 @@ pub mod cache;
 pub mod decode;
 pub mod disk_cache;
 pub mod encode;
+mod h264_headers;
 pub mod hw;
 pub mod probe;
 pub mod proxy;

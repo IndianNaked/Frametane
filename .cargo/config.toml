@@ -2,3 +2,14 @@
 # The graphics tests (compositor/render) share headless GPU resources
 # (lavapipe): run in parallel they SIGSEGV intermittently.
 RUST_TEST_THREADS = "1"
+# As `disable_broken_overlay` in vv-app, for the tests.
+DISABLE_LAYER = "1"
+
+[target.x86_64-pc-windows-msvc]
+rustflags = [
+    # The 8 MB main thread stack Linux gives: with the default 1 MB the build
+    # script of ffmpeg-sys-next overflows in release.
+    "-Clink-arg=/STACK:8388608",
+    # No build time in the executable, so equal sources give equal files.
+    "-Clink-arg=/Brepro",
+]
