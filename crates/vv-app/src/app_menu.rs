@@ -37,10 +37,9 @@ impl VenturiApp {
         let menu_paste = std::mem::take(&mut self.menu_paste_pending);
         let mut open_compound = false;
         let mut exit_compound = false;
+        let mut commands: Vec<Action> = Vec::new();
         ui.input(|i| {
             arrow_input.1 = i.time;
-            // Mouse "back" button, as in a web browser.
-            exit_compound = i.pointer.button_pressed(egui::PointerButton::Extra1);
             if capturing_shortcut || menu_open {
                 return;
             }
@@ -57,6 +56,20 @@ impl VenturiApp {
                 return;
             }
             let pressed = |action| keymap.pressed(action, i);
+            // An action bound later to the same keys wins over the preset, a
+            // default added by a new version does not.
+            if let Some(id) = self.library.preset_pressed(i)
+                && !Action::ALL
+                    .iter()
+                    .any(|&action| pressed(action) && !keymap.is_default(action))
+            {
+                self.apply_preset_to_selection(&id);
+                return;
+            }
+            if !transcript_text {
+                let commanded = |&action: &Action| keymap.commanded(action, i);
+                commands.extend(Action::ALL.iter().copied().filter(commanded));
+            }
             arrow_input.0 = match (
                 keymap.down(Action::StepBackward, i) && !transcript_text,
                 keymap.down(Action::StepForward, i) && !transcript_text,
@@ -94,7 +107,7 @@ impl VenturiApp {
             }
             // Enter also ends the mask being drawn in the viewer.
             open_compound = pressed(Action::OpenCompound) && !self.mask_overlay.drawing;
-            exit_compound |= pressed(Action::ExitCompound);
+            exit_compound = pressed(Action::ExitCompound);
             if pressed(Action::SlipTool) {
                 self.timeline_state.tool = timeline_ui::TimelineTool::Slip;
             }
@@ -189,12 +202,6 @@ impl VenturiApp {
             if pressed(Action::PasteAttributes) {
                 self.open_paste_attributes_dialog();
             }
-            // An action bound later to the same keys wins over the preset.
-            if !Action::ALL.into_iter().any(pressed)
-                && let Some(id) = self.library.preset_pressed(i)
-            {
-                self.apply_preset_to_selection(&id);
-            }
             if pressed(Action::ZoomIn) {
                 self.timeline_state.zoom_in();
             }
@@ -221,8 +228,15 @@ impl VenturiApp {
             }
             if self.viewer_fullscreen && i.key_pressed(egui::Key::Escape) {
                 set_fullscreen = Some(false);
+            } else if i.key_pressed(egui::Key::Escape)
+                && self.timeline_state.tool == timeline_ui::TimelineTool::Razor
+            {
+                self.timeline_state.tool = timeline_ui::TimelineTool::Select;
             }
         });
+        for action in commands {
+            self.run_command(ui.ctx(), action);
+        }
         // Outside `ui.input`: `send_viewport_cmd` takes the same lock again.
         if let Some(on) = set_fullscreen.take() {
             self.viewer_fullscreen = on;
@@ -746,6 +760,18 @@ impl VenturiApp {
 
                 bar_menus.push(
                     ui.menu_button(t!("menu.help"), |ui| {
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            None,
+                            keymap.menu_label(&t!("menu.shortcuts"), Action::OpenShortcuts),
+                        )
+                        .clicked()
+                        {
+                            self.open_settings(settings_dialog::Section::Shortcuts);
+                            ui.close();
+                        }
+                        ui.separator();
                         if icons::menu_item(ui, true, None, t!("menu.discord")).clicked() {
                             ui.ctx().open_url(egui::OpenUrl::new_tab(DISCORD_INVITE));
                             ui.close();

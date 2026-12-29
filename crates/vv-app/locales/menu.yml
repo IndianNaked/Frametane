@@ -240,6 +240,10 @@ menu.help:
   en: "Help"
   it: "Aiuto"
 
+menu.shortcuts:
+  en: "Keyboard shortcuts..."
+  it: "Scorciatoie da tastiera..."
+
 menu.discord:
   en: "Join the Discord server"
   it: "Entra nel server Discord"

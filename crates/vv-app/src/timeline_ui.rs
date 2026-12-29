@@ -72,6 +72,9 @@ pub enum TimelineTool {
     /// Move, trim, roll, fades: the edge or handle under the pointer decides.
     #[default]
     Select,
+    /// Cuts the clicked clip and those linked to it: with Alt only it, with
+    /// Shift every track.
+    Razor,
     /// Slides the media under the clip, which keeps its place and length.
     Slip,
 }
@@ -138,6 +141,8 @@ pub struct TimelineState {
     /// The playhead jumped programmatically (e.g. ripple delete): the next
     /// frame brings it into view if it left, without waiting for playback.
     pub reveal_playhead: bool,
+    /// The next frame zooms to show the whole timeline.
+    pub fit_requested: bool,
     /// Clips showing the retime bar (Ctrl+R): dragging their right edge
     /// changes the speed instead of trimming.
     pub retime_controls: BTreeSet<ClipId>,
@@ -452,6 +457,7 @@ impl Default for TimelineState {
             save_preset_requested: None,
             preset_drop: None,
             reveal_playhead: false,
+            fit_requested: false,
             retime_controls: BTreeSet::new(),
             speed_dialog_requested: None,
             silence_dialog_requested: None,
@@ -623,6 +629,14 @@ impl TimelineState {
         self.set_pixels_per_sec(self.pixels_per_sec / ZOOM_STEP);
     }
 
+    pub fn taller_tracks(&mut self) {
+        self.set_row_height(self.row_height * ZOOM_STEP);
+    }
+
+    pub fn shorter_tracks(&mut self) {
+        self.set_row_height(self.row_height / ZOOM_STEP);
+    }
+
     fn set_pixels_per_sec(&mut self, value: f32) {
         self.pixels_per_sec = value.clamp(MIN_PIXELS_PER_SEC, MAX_PIXELS_PER_SEC);
     }
@@ -653,7 +667,7 @@ struct ClipVisual<'a> {
 
 /// Command collected during the drawing (which borrows `project`) and
 /// applied afterwards.
-enum PendingAction {
+pub(crate) enum PendingAction {
     Marker(markers::MarkerChange),
     /// Moves a dragged group. The new tracks must be created before
     /// resolving the `EffectiveTrack::New` of `moves`.
@@ -727,6 +741,8 @@ enum PendingAction {
         left_clip: ClipId,
         new_value: FrameIdx,
     },
+    /// Cuts at a frame the clips covering it, only those listed if given.
+    Razor(FrameIdx, Option<BTreeSet<ClipKey>>),
     Unlink(usize, ClipId),
     /// Links all the listed clips (track_index, clip_id) into a single
     /// new group — at least 2.
@@ -932,7 +948,7 @@ enum TrackDragTarget {
 /// release (`depth` 1-based: a follower may need several new
 /// tracks to keep the spacing of the group).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum EffectiveTrack {
+pub(crate) enum EffectiveTrack {
     Existing(usize),
     New(usize),
 }
@@ -2104,6 +2120,12 @@ pub fn show_timeline(
     // At low zoom the natural content is narrower than the panel: we force
     // at least `viewport_width` so the ruler always reaches the edge.
     let viewport_width = (panel_rect.width() - TRACK_HEADER_WIDTH).max(1.0);
+    if std::mem::take(&mut state.fit_requested) && max_end_frames > 0 {
+        const FIT_SHARE: f64 = 0.96;
+        let secs = max_end_frames as f64 / fps;
+        state.set_pixels_per_sec((viewport_width as f64 * FIT_SHARE / secs) as f32);
+        state.reveal_playhead = true;
+    }
     let content_width = ((total_secs * state.pixels_per_sec as f64) as f32).max(viewport_width);
 
     let row_order = track_row_order(&track_kinds);
@@ -2797,6 +2819,7 @@ pub fn show_timeline(
                 // position.
                 let mut gesture_finished = false;
                 let mut edge_cursor: Option<(egui::Pos2, EdgeCursor)> = None;
+                let mut razor_cursor: Option<(egui::Pos2, Option<(FrameIdx, ClipKey)>)> = None;
                 // The mirror marker on the neighbor must be drawn after the whole loop,
                 // not during the iteration of the clip under the pointer: if the
                 // neighbor comes later in `draw_order` (the common case, more recent
@@ -3359,8 +3382,35 @@ pub fn show_timeline(
                     };
                     let idle_hover = resp.hovered() && state.gesture.is_none();
                     let slip_tool = state.tool == TimelineTool::Slip;
-                    let select_hover = idle_hover && !slip_tool;
+                    let razor_tool = state.tool == TimelineTool::Razor;
+                    let select_hover = idle_hover && state.tool == TimelineTool::Select;
+                    // Where the razor would cut: inside the clip, never on its edges.
+                    let razor_at = |pos: egui::Pos2| {
+                        let frame = ((pos.x - origin.x) / px_per_frame).round() as FrameIdx;
+                        let frame = snap_frame(
+                            frame,
+                            0,
+                            &visuals,
+                            &[],
+                            &[state.playhead],
+                            px_per_frame,
+                            snapping_enabled,
+                        );
+                        (!visual.locked
+                            && frame > visual.clip.timeline_start
+                            && frame < visual.clip.timeline_end())
+                        .then_some(frame)
+                    };
                     if idle_hover
+                        && razor_tool
+                        && let Some(pos) = resp.hover_pos()
+                    {
+                        razor_cursor = Some((
+                            pos,
+                            razor_at(pos)
+                                .map(|frame| (frame, (visual.track_index, visual.clip.id))),
+                        ));
+                    } else if idle_hover
                         && slip_tool
                         && !visual.locked
                         && matches!(visual.clip.source, ClipSource::Media(_))
@@ -3411,7 +3461,21 @@ pub fn show_timeline(
                                     == TransitionSelection::Crossing(d.track_index, d.left_clip)
                             })
                     };
-                    if resp.drag_started() && slip_tool {
+                    if razor_tool {
+                        // A press that moves a little is a drag for egui: it cuts too.
+                        let pressed_at = if resp.drag_started_by(egui::PointerButton::Primary) {
+                            ui.input(|i| i.pointer.press_origin())
+                        } else if resp.clicked() {
+                            resp.interact_pointer_pos()
+                        } else {
+                            None
+                        };
+                        if let Some(frame) = pressed_at.and_then(razor_at) {
+                            let key = (visual.track_index, visual.clip.id);
+                            let only = razor_targets(&visuals, key, ui.input(|i| i.modifiers));
+                            pending = Some(PendingAction::Razor(frame, only));
+                        }
+                    } else if resp.drag_started() && slip_tool {
                         begin_slip(state, &visuals, project, &track_kinds, visual);
                     } else if resp.drag_started() {
                         // `press_origin` and not the current position: egui declares the drag after a
@@ -3901,6 +3965,28 @@ pub fn show_timeline(
                 }
                 if let Some((pos, cursor)) = edge_cursor {
                     paint_edge_cursor(ui.ctx(), pos, cursor);
+                }
+                if let Some((pos, target)) = razor_cursor {
+                    if let Some((frame, key)) = target {
+                        let only = razor_targets(&visuals, key, ui.input(|i| i.modifiers));
+                        let x = origin.x + frame as f32 * px_per_frame;
+                        for v in visuals.iter().filter(|v| {
+                            !v.locked
+                                && frame > v.clip.timeline_start
+                                && frame < v.clip.timeline_end()
+                                && only
+                                    .as_ref()
+                                    .is_none_or(|only| only.contains(&(v.track_index, v.clip.id)))
+                        }) {
+                            let y = origin.y + row_y[v.track_index];
+                            track_painter(v.track_index).vline(
+                                x,
+                                y..=y + row_height,
+                                egui::Stroke::new(1.5, egui::Color32::WHITE),
+                            );
+                        }
+                    }
+                    paint_razor_cursor(ui.ctx(), pos, target.is_some());
                 }
                 if let (Some(r), Some(len)) = (state.retiming(), retimed_new_len)
                     && let Some(pos) = ui.input(|i| i.pointer.latest_pos())
@@ -5574,7 +5660,7 @@ fn paint_playhead(painter: &egui::Painter, origin: egui::Pos2, x_offset: f32, vi
     ));
 }
 
-fn apply_pending_action(
+pub(crate) fn apply_pending_action(
     project: &mut Project,
     history: &mut History,
     state: &mut TimelineState,
@@ -5905,6 +5991,9 @@ fn apply_pending_action(
                 state.selected_transition =
                     Some(TransitionSelection::Edge((track_index, clip_id), edge));
             }
+        }
+        PendingAction::Razor(frame, only) => {
+            vv_core::edit::split_clips(project, history, timeline_id, frame, only.as_ref());
         }
         PendingAction::Unlink(track_index, clip_id) => {
             history.do_command(
@@ -6944,6 +7033,57 @@ fn paint_edge_cursor(ctx: &egui::Context, pos: egui::Pos2, cursor: EdgeCursor) {
             egui::Stroke::new(1.0, egui::Color32::BLACK),
         ));
     }
+}
+
+/// The clips a click of the razor on `clicked` cuts; `None` = all of them.
+fn razor_targets(
+    visuals: &[ClipVisual],
+    clicked: ClipKey,
+    modifiers: egui::Modifiers,
+) -> Option<BTreeSet<ClipKey>> {
+    if modifiers.shift {
+        None
+    } else if modifiers.alt {
+        Some(BTreeSet::from([clicked]))
+    } else {
+        Some(expand_to_linked_groups(visuals, [clicked]))
+    }
+}
+
+/// Beside the pointer, not to cover the line of the cut.
+fn paint_razor_cursor(ctx: &egui::Context, pos: egui::Pos2, can_cut: bool) {
+    const SIZE: f32 = 20.0;
+    if !can_cut {
+        ctx.set_cursor_icon(egui::CursorIcon::NotAllowed);
+        return;
+    }
+    ctx.set_cursor_icon(egui::CursorIcon::None);
+    let painter = ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Tooltip,
+        egui::Id::new("timeline_razor_cursor"),
+    ));
+    let center = pos + egui::vec2(SIZE * 0.75, 0.0);
+    for offset in [
+        egui::vec2(1.0, 0.0),
+        egui::vec2(0.0, 1.0),
+        egui::vec2(-1.0, 0.0),
+        egui::vec2(0.0, -1.0),
+    ] {
+        crate::icons::paint(
+            &painter,
+            crate::Icon::Razor,
+            center + offset,
+            SIZE,
+            egui::Color32::BLACK,
+        );
+    }
+    crate::icons::paint(
+        &painter,
+        crate::Icon::Razor,
+        center,
+        SIZE,
+        egui::Color32::WHITE,
+    );
 }
 
 /// A white double arrow with "%" over it: unlike the brackets of the trim and

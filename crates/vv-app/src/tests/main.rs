@@ -5861,7 +5861,7 @@ fn a_crash_marker_survives_a_quit_when_no_scan_is_running() {
     assert!(removed);
 }
 
-fn app_with_av_media(
+pub(crate) fn app_with_av_media(
     tracks: &[TrackKind],
     has_video: bool,
     audio_streams: u16,

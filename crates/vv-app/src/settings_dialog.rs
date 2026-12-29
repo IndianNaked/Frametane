@@ -11,7 +11,8 @@ use crate::disk_caches::{self, DiskCaches};
 use crate::i18n::Language;
 use crate::langpacks::{Langpacks, PARAKEET};
 use crate::properties_panel::preview_combo;
-use crate::settings::{Action, Keymap, Settings, Shortcut};
+use crate::settings::Settings;
+use crate::shortcuts_page::ShortcutsPage;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
@@ -55,20 +56,11 @@ enum ClearTarget {
     All,
 }
 
-/// Shortcut waiting for the next key: replaces the `slot`-th one, or is
-/// appended if `None`.
-#[derive(Debug, Clone, Copy)]
-struct Capture {
-    action: Action,
-    slot: Option<usize>,
-}
-
 pub struct SettingsDialog {
     /// MCP is on for this run whatever the setting (`--mcp`).
     pub mcp_forced: bool,
     section: Section,
-    capture: Option<Capture>,
-    notice: Option<String>,
+    shortcuts: ShortcutsPage,
     /// The language whose removal waits for a second click.
     confirm_remove: Option<&'static str>,
     /// The cache clear waiting for a second click.
@@ -100,8 +92,7 @@ impl SettingsDialog {
         Self {
             mcp_forced: false,
             section,
-            capture: None,
-            notice: None,
+            shortcuts: ShortcutsPage::default(),
             confirm_remove: None,
             confirm_clear: None,
             input_devices: vv_audio::recorder::input_device_names(),
@@ -111,7 +102,7 @@ impl SettingsDialog {
 
     /// While waiting for a key, global shortcuts must be suspended.
     pub fn is_capturing(&self) -> bool {
-        self.capture.is_some()
+        self.shortcuts.is_capturing()
     }
 
     pub fn show(
@@ -127,12 +118,12 @@ impl SettingsDialog {
             pick_recording_dir: false,
             cache: CacheRequest::default(),
         };
-        response.changed |= self.capture_key(ctx, &mut settings.keymap);
+        response.changed |= self.shortcuts.capture_key(ctx, &mut settings.keymap);
         egui::Window::new(t!("settings.title"))
             .id(egui::Id::new("settings_window"))
             .open(&mut response.open)
             .collapsible(false)
-            .default_size([640.0, 480.0])
+            .default_size([800.0, 560.0])
             .show(ctx, |ui| {
                 ui.horizontal_top(|ui| {
                     ui.vertical(|ui| {
@@ -176,40 +167,15 @@ impl SettingsDialog {
                             );
                         }
                         Section::Shortcuts => {
-                            response.changed |= self.shortcuts_section(ui, &mut settings.keymap);
+                            response.changed |= self.shortcuts.show(ui, &mut settings.keymap);
                         }
                     });
                 });
             });
         if !response.open {
-            self.capture = None;
+            self.shortcuts.stop_capturing();
         }
         response
-    }
-
-    fn capture_key(&mut self, ctx: &egui::Context, keymap: &mut Keymap) -> bool {
-        let Some(capture) = self.capture else {
-            return false;
-        };
-        let pressed = ctx.input(|i| i.events.iter().find_map(Shortcut::captured));
-        let Some(shortcut) = pressed else {
-            return false;
-        };
-        self.capture = None;
-        if shortcut == Shortcut::plain(egui::Key::Escape) {
-            return false;
-        }
-        let stolen = keymap.assign(capture.action, capture.slot, shortcut);
-        self.notice = (!stolen.is_empty()).then(|| {
-            let names: Vec<Cow<str>> = stolen.iter().map(|a| a.label()).collect();
-            t!(
-                "settings.shortcut_taken_from",
-                shortcut = shortcut,
-                actions = names.join(", ")
-            )
-            .into_owned()
-        });
-        true
     }
 
     fn transcript_section(&mut self, ui: &mut egui::Ui, langpacks: &mut Langpacks) {
@@ -546,84 +512,6 @@ impl SettingsDialog {
         } else {
             self.confirm_clear = Some(target);
         }
-    }
-
-    fn shortcuts_section(&mut self, ui: &mut egui::Ui, keymap: &mut Keymap) -> bool {
-        let mut changed = false;
-        ui.label(t!("settings.shortcuts_hint"));
-        if let Some(notice) = &self.notice {
-            ui.colored_label(egui::Color32::YELLOW, notice);
-        }
-        ui.add_space(4.0);
-        egui::ScrollArea::vertical()
-            .max_height(ui.available_height() - 36.0)
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
-                let mut category = Cow::Borrowed("");
-                for action in Action::ALL {
-                    if action.category() != category {
-                        category = action.category();
-                        ui.add_space(6.0);
-                        ui.strong(category.as_ref());
-                    }
-                    ui.horizontal(|ui| {
-                        ui.add_sized([220.0, 20.0], egui::Label::new(action.label()).truncate());
-                        changed |= self.bindings_row(ui, keymap, action);
-                    });
-                }
-            });
-        ui.separator();
-        if ui.button(t!("settings.restore_defaults")).clicked() {
-            *keymap = Keymap::default();
-            self.capture = None;
-            self.notice = None;
-            changed = true;
-        }
-        changed
-    }
-
-    fn bindings_row(&mut self, ui: &mut egui::Ui, keymap: &mut Keymap, action: Action) -> bool {
-        let capture = self.capture;
-        let waiting = |slot| capture.is_some_and(|c| c.action == action && c.slot == slot);
-        let mut remove = None;
-        for (slot, shortcut) in keymap.shortcuts(action).iter().enumerate() {
-            let text = if waiting(Some(slot)) {
-                t!("settings.press_a_key").into_owned()
-            } else {
-                shortcut.to_string()
-            };
-            if ui.button(text).clicked() {
-                self.capture = Some(Capture {
-                    action,
-                    slot: Some(slot),
-                });
-            }
-            if ui
-                .small_button("x")
-                .on_hover_text(t!("settings.remove"))
-                .clicked()
-            {
-                remove = Some(slot);
-            }
-        }
-        let add = if waiting(None) {
-            t!("settings.press_a_key")
-        } else {
-            "+".into()
-        };
-        if ui
-            .small_button(add)
-            .on_hover_text(t!("settings.add_shortcut"))
-            .clicked()
-        {
-            self.capture = Some(Capture { action, slot: None });
-        }
-        if let Some(slot) = remove {
-            keymap.remove(action, slot);
-            self.capture = None;
-            return true;
-        }
-        false
     }
 }
 

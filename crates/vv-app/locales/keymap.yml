@@ -1,0 +1,476 @@
+_version: 2
+
+action_category.playback:
+  en: "Playback"
+  it: "Riproduzione"
+action.pause:
+  en: "Pause"
+  it: "Pausa"
+action.play_from_start:
+  en: "Play from the start"
+  it: "Riproduci dall'inizio"
+action.play_around:
+  en: "Play from 2 seconds earlier"
+  it: "Riproduci da 2 secondi prima"
+action.speed_1x:
+  en: "Play at 1x"
+  it: "Riproduci a 1x"
+action.speed_2x:
+  en: "Play at 2x"
+  it: "Riproduci a 2x"
+action.speed_4x:
+  en: "Play at 4x"
+  it: "Riproduci a 4x"
+action.speed_8x:
+  en: "Play at 8x"
+  it: "Riproduci a 8x"
+action.toggle_scrub_audio:
+  en: "Sound while scrubbing on/off"
+  it: "Attiva/disattiva audio durante lo scrub"
+action_category.navigation:
+  en: "Move the playhead"
+  it: "Sposta il playhead"
+action.back_5_frames:
+  en: "Back 5 frames"
+  it: "Indietro di 5 frame"
+action.forward_5_frames:
+  en: "Forward 5 frames"
+  it: "Avanti di 5 frame"
+action.back_1_second:
+  en: "Back 1 second"
+  it: "Indietro di 1 secondo"
+action.forward_1_second:
+  en: "Forward 1 second"
+  it: "Avanti di 1 secondo"
+action.back_5_seconds:
+  en: "Back 5 seconds"
+  it: "Indietro di 5 secondi"
+action.forward_5_seconds:
+  en: "Forward 5 seconds"
+  it: "Avanti di 5 secondi"
+action.go_to_start:
+  en: "Go to the start"
+  it: "Vai all'inizio"
+action.go_to_end:
+  en: "Go to the end"
+  it: "Vai alla fine"
+action.previous_cut:
+  en: "Previous cut"
+  it: "Taglio precedente"
+action.next_cut:
+  en: "Next cut"
+  it: "Taglio successivo"
+action.previous_marker:
+  en: "Previous marker"
+  it: "Marcatore precedente"
+action.next_marker:
+  en: "Next marker"
+  it: "Marcatore successivo"
+action.go_to_in:
+  en: "Go to the in point"
+  it: "Vai al punto di inizio (in)"
+action.go_to_out:
+  en: "Go to the out point"
+  it: "Vai al punto di fine (out)"
+action.go_to_selection_start:
+  en: "Go to the start of the selection"
+  it: "Vai all'inizio della selezione"
+action.go_to_selection_end:
+  en: "Go to the end of the selection"
+  it: "Vai alla fine della selezione"
+action_category.marks:
+  en: "In/out and markers"
+  it: "In/out e marcatori"
+action.mark_selection:
+  en: "Mark in and out around the selection"
+  it: "Punti di inizio e fine attorno alla selezione"
+action.delete_marker:
+  en: "Delete the marker at the playhead"
+  it: "Elimina il marcatore al playhead"
+action_category.tools:
+  en: "Timeline tools"
+  it: "Strumenti della timeline"
+action.razor_tool:
+  en: "Razor tool"
+  it: "Strumento lametta"
+action.toggle_snapping:
+  en: "Snapping on/off"
+  it: "Attiva/disattiva aggancio"
+action.toggle_selection_follows:
+  en: "Selection follows the playhead on/off"
+  it: "Attiva/disattiva selezione che segue il playhead"
+action_category.cutting:
+  en: "Cutting and trimming"
+  it: "Tagli e trim"
+action.split_all:
+  en: "Split every track at the playhead"
+  it: "Dividi tutte le tracce al playhead"
+action.trim_start_to_playhead:
+  en: "Trim the start to the playhead"
+  it: "Porta l'inizio al playhead"
+action.trim_end_to_playhead:
+  en: "Trim the end to the playhead"
+  it: "Porta la fine al playhead"
+action.ripple_trim_start:
+  en: "Ripple trim start to playhead"
+  it: "Trim ripple dell'inizio al playhead"
+action.ripple_trim_end:
+  en: "Ripple trim end to playhead"
+  it: "Trim ripple della fine al playhead"
+action.remove_silences:
+  en: "Remove silences..."
+  it: "Rimuovi silenzi..."
+action_category.edit:
+  en: "Edit"
+  it: "Modifica"
+action.duplicate:
+  en: "Duplicate after the selection"
+  it: "Duplica dopo la selezione"
+action.save_preset:
+  en: "Save the clip's settings as a preset..."
+  it: "Salva le impostazioni della clip come preset..."
+action_category.selection:
+  en: "Selection"
+  it: "Selezione"
+action.deselect:
+  en: "Select nothing"
+  it: "Deseleziona tutto"
+action.invert_selection:
+  en: "Invert the selection"
+  it: "Inverti la selezione"
+action.select_at_playhead:
+  en: "Select the clips at the playhead"
+  it: "Seleziona le clip al playhead"
+action.select_to_playhead:
+  en: "Select backward from playhead"
+  it: "Seleziona dal playhead all'indietro"
+action.select_next_clip:
+  en: "Select the next clip"
+  it: "Seleziona la clip successiva"
+action.select_previous_clip:
+  en: "Select the previous clip"
+  it: "Seleziona la clip precedente"
+action.select_track:
+  en: "Select every clip of the selected tracks"
+  it: "Seleziona tutte le clip delle tracce selezionate"
+action_category.clips:
+  en: "Clips"
+  it: "Clip"
+action.nudge_left:
+  en: "Move the clip 1 frame left"
+  it: "Sposta la clip di 1 frame a sinistra"
+action.nudge_right:
+  en: "Move the clip 1 frame right"
+  it: "Sposta la clip di 1 frame a destra"
+action.nudge_left_10:
+  en: "Move the clip 10 frames left"
+  it: "Sposta la clip di 10 frame a sinistra"
+action.nudge_right_10:
+  en: "Move the clip 10 frames right"
+  it: "Sposta la clip di 10 frame a destra"
+action.move_to_track_above:
+  en: "Move the clip to the track above"
+  it: "Sposta la clip sulla traccia sopra"
+action.move_to_track_below:
+  en: "Move the clip to the track below"
+  it: "Sposta la clip sulla traccia sotto"
+action.toggle_link:
+  en: "Link/unlink"
+  it: "Collega/scollega"
+action.make_compound:
+  en: "Make a compound clip"
+  it: "Crea compound clip"
+action.show_in_pool:
+  en: "Show in the media pool"
+  it: "Mostra nel media pool"
+action_category.speed:
+  en: "Speed"
+  it: "Velocità"
+action.speed_dialog:
+  en: "Change the speed..."
+  it: "Cambia velocità..."
+action.clip_speed_25:
+  en: "Speed 25%"
+  it: "Velocità 25%"
+action.clip_speed_50:
+  en: "Speed 50%"
+  it: "Velocità 50%"
+action.clip_speed_75:
+  en: "Speed 75%"
+  it: "Velocità 75%"
+action.clip_speed_100:
+  en: "Speed 100%"
+  it: "Velocità 100%"
+action.clip_speed_150:
+  en: "Speed 150%"
+  it: "Velocità 150%"
+action.clip_speed_200:
+  en: "Speed 200%"
+  it: "Velocità 200%"
+action.clip_speed_400:
+  en: "Speed 400%"
+  it: "Velocità 400%"
+action.freeze_frame:
+  en: "Freeze at the playhead"
+  it: "Fermo immagine al playhead"
+action_category.effects:
+  en: "Effects, fades and volume"
+  it: "Effetti, dissolvenze e volume"
+action.toggle_motion_blur:
+  en: "Motion blur on/off"
+  it: "Attiva/disattiva motion blur"
+action.fade_in_to_playhead:
+  en: "Fade in up to the playhead"
+  it: "Dissolvenza in entrata fino al playhead"
+action.fade_out_from_playhead:
+  en: "Fade out from the playhead"
+  it: "Dissolvenza in uscita dal playhead"
+action.clear_fades:
+  en: "Remove the fades"
+  it: "Rimuovi le dissolvenze"
+action.dissolve_at_start:
+  en: "Cross dissolve at the start"
+  it: "Dissolvenza incrociata all'inizio"
+action.dissolve_at_end:
+  en: "Cross dissolve at the end"
+  it: "Dissolvenza incrociata alla fine"
+action.volume_up:
+  en: "Volume +1 dB"
+  it: "Volume +1 dB"
+action.volume_down:
+  en: "Volume -1 dB"
+  it: "Volume -1 dB"
+action.volume_reset:
+  en: "Volume 0 dB"
+  it: "Volume 0 dB"
+action_category.colors:
+  en: "Clip colors"
+  it: "Colori delle clip"
+action.color_none:
+  en: "No color"
+  it: "Nessun colore"
+action.color_red:
+  en: "Red"
+  it: "Rosso"
+action.color_orange:
+  en: "Orange"
+  it: "Arancione"
+action.color_yellow:
+  en: "Yellow"
+  it: "Giallo"
+action.color_green:
+  en: "Green"
+  it: "Verde"
+action.color_cyan:
+  en: "Cyan"
+  it: "Ciano"
+action.color_blue:
+  en: "Blue"
+  it: "Blu"
+action.color_indigo:
+  en: "Indigo"
+  it: "Indaco"
+action.color_purple:
+  en: "Purple"
+  it: "Viola"
+action.color_magenta:
+  en: "Magenta"
+  it: "Magenta"
+action.color_rose:
+  en: "Rose"
+  it: "Rosa"
+action.color_slate:
+  en: "Slate"
+  it: "Ardesia"
+action.color_gray:
+  en: "Gray"
+  it: "Grigio"
+action_category.tracks:
+  en: "Tracks"
+  it: "Tracce"
+action.add_video_track:
+  en: "Add a video track"
+  it: "Aggiungi una traccia video"
+action.add_audio_track:
+  en: "Add an audio track"
+  it: "Aggiungi una traccia audio"
+action.mute_tracks:
+  en: "Mute the selected clips' tracks"
+  it: "Muta le tracce delle clip selezionate"
+action.solo_tracks:
+  en: "Solo the selected clips' tracks"
+  it: "Solo per le tracce delle clip selezionate"
+action.mute_v1:
+  en: "Hide V1"
+  it: "Nascondi V1"
+action.mute_v2:
+  en: "Hide V2"
+  it: "Nascondi V2"
+action.mute_v3:
+  en: "Hide V3"
+  it: "Nascondi V3"
+action.mute_v4:
+  en: "Hide V4"
+  it: "Nascondi V4"
+action.mute_a1:
+  en: "Mute A1"
+  it: "Muta A1"
+action.mute_a2:
+  en: "Mute A2"
+  it: "Muta A2"
+action.mute_a3:
+  en: "Mute A3"
+  it: "Muta A3"
+action.mute_a4:
+  en: "Mute A4"
+  it: "Muta A4"
+action.solo_a1:
+  en: "Solo A1"
+  it: "Solo A1"
+action.solo_a2:
+  en: "Solo A2"
+  it: "Solo A2"
+action.solo_a3:
+  en: "Solo A3"
+  it: "Solo A3"
+action.solo_a4:
+  en: "Solo A4"
+  it: "Solo A4"
+action.lock_v1:
+  en: "Lock V1"
+  it: "Blocca V1"
+action.lock_v2:
+  en: "Lock V2"
+  it: "Blocca V2"
+action.lock_v3:
+  en: "Lock V3"
+  it: "Blocca V3"
+action.lock_v4:
+  en: "Lock V4"
+  it: "Blocca V4"
+action.lock_a1:
+  en: "Lock A1"
+  it: "Blocca A1"
+action.lock_a2:
+  en: "Lock A2"
+  it: "Blocca A2"
+action.lock_a3:
+  en: "Lock A3"
+  it: "Blocca A3"
+action.lock_a4:
+  en: "Lock A4"
+  it: "Blocca A4"
+action_category.view:
+  en: "Timeline view"
+  it: "Vista della timeline"
+action.zoom_to_fit:
+  en: "Fit the whole timeline"
+  it: "Mostra tutta la timeline"
+action.show_playhead:
+  en: "Scroll to the playhead"
+  it: "Scorri fino al playhead"
+action.taller_tracks:
+  en: "Taller tracks"
+  it: "Tracce più alte"
+action.shorter_tracks:
+  en: "Shorter tracks"
+  it: "Tracce più basse"
+action_category.player:
+  en: "Player"
+  it: "Player"
+action.viewer_zoom_in:
+  en: "Player zoom in"
+  it: "Aumenta zoom del player"
+action.viewer_zoom_out:
+  en: "Player zoom out"
+  it: "Riduci zoom del player"
+action.viewer_zoom_50:
+  en: "Player zoom 50%"
+  it: "Zoom del player 50%"
+action.viewer_zoom_200:
+  en: "Player zoom 200%"
+  it: "Zoom del player 200%"
+action.toggle_transform_handles:
+  en: "Transform handles on/off"
+  it: "Mostra/nascondi maniglie di trasformazione"
+action.preview_auto:
+  en: "Preview resolution: automatic"
+  it: "Risoluzione anteprima: automatica"
+action.preview_full:
+  en: "Preview resolution: full"
+  it: "Risoluzione anteprima: piena"
+action.preview_half:
+  en: "Preview resolution: half"
+  it: "Risoluzione anteprima: metà"
+action.preview_quarter:
+  en: "Preview resolution: quarter"
+  it: "Risoluzione anteprima: un quarto"
+action.toggle_proxies:
+  en: "Proxies on/off"
+  it: "Attiva/disattiva proxy"
+action_category.panels:
+  en: "Panels"
+  it: "Pannelli"
+action.toggle_media_pool:
+  en: "Media panel"
+  it: "Pannello media"
+action.toggle_effects:
+  en: "Effects panel"
+  it: "Pannello effetti"
+action.toggle_curves:
+  en: "Curves panel"
+  it: "Pannello curve"
+action.toggle_mixer:
+  en: "Mixer"
+  it: "Mixer"
+action.toggle_color:
+  en: "Color window"
+  it: "Finestra colore"
+action.toggle_properties:
+  en: "Properties panel"
+  it: "Pannello proprietà"
+action.toggle_audio_meter:
+  en: "Audio meter"
+  it: "Misuratore audio"
+action.video_tab:
+  en: "Properties: Video tab"
+  it: "Proprietà: scheda Video"
+action.audio_tab:
+  en: "Properties: Audio tab"
+  it: "Proprietà: scheda Audio"
+action.transcript_tab:
+  en: "Properties: Transcript tab"
+  it: "Proprietà: scheda Trascrizione"
+action.selection_tab:
+  en: "Properties: Selection tab"
+  it: "Proprietà: scheda Selezione"
+action.project_media:
+  en: "Media panel: project media"
+  it: "Pannello media: media del progetto"
+action.library_media:
+  en: "Media panel: library"
+  it: "Pannello media: libreria"
+action_category.file:
+  en: "File and project"
+  it: "File e progetto"
+action.project_manager:
+  en: "Project manager"
+  it: "Gestore progetti"
+action.import_otio:
+  en: "Import a timeline (OTIO)"
+  it: "Importa una timeline (OTIO)"
+action.export_otio:
+  en: "Export the timeline (OTIO)"
+  it: "Esporta la timeline (OTIO)"
+action.new_timeline:
+  en: "New timeline"
+  it: "Nuova timeline"
+action.project_settings:
+  en: "Frame rate and resolution"
+  it: "Frame rate e risoluzione"
+action.open_shortcuts:
+  en: "Keyboard shortcuts"
+  it: "Scorciatoie da tastiera"
+action.quit:
+  en: "Exit"
+  it: "Esci"

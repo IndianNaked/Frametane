@@ -50,7 +50,7 @@ pub(super) fn lane_rect(origin: egui::Pos2, content_width: f32) -> egui::Rect {
     )
 }
 
-pub(super) enum MarkerChange {
+pub(crate) enum MarkerChange {
     AddAtPlayhead,
     Moved(Marker),
     Edited(Marker),

@@ -3,7 +3,7 @@ use vv_media::test_support::TempDir;
 
 #[test]
 fn shortcuts_round_trip_through_the_config_format() {
-    for action in Action::ALL {
+    for &action in Action::ALL {
         for shortcut in action.default_shortcuts() {
             assert_eq!(Shortcut::from_config(&shortcut.to_config()), Some(shortcut));
         }
@@ -17,7 +17,7 @@ fn shortcuts_round_trip_through_the_config_format() {
 #[test]
 fn every_action_label_is_translated() {
     for locale in rust_i18n::available_locales!() {
-        for action in Action::ALL {
+        for &action in Action::ALL {
             let key = format!("action.{}", action.id());
             assert!(
                 crate::_rust_i18n_try_translate(&locale, &key).is_some(),
@@ -31,7 +31,7 @@ fn every_action_label_is_translated() {
 fn default_shortcuts_are_unique() {
     let keymap = Keymap::default();
     let mut seen = Vec::new();
-    for action in Action::ALL {
+    for &action in Action::ALL {
         for shortcut in keymap.shortcuts(action) {
             assert!(!seen.contains(shortcut), "{shortcut} used twice");
             seen.push(*shortcut);
@@ -144,7 +144,8 @@ fn loading_legacy_shortcuts_prioritizes_saved_bindings_over_defaults() {
     assert_eq!(loaded.keymap.shortcuts(Action::Cut), &[alt_v]);
     assert!(loaded.keymap.shortcuts(Action::PasteAttributes).is_empty());
     for action in Action::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .filter(|action| *action != Action::Cut)
     {
         assert!(

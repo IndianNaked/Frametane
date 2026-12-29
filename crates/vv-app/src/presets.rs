@@ -61,7 +61,8 @@ impl PresetDialog {
             return true;
         }
         let actions: Vec<_> = Action::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .filter(|&a| keymap.shortcuts(a).contains(&shortcut))
             .map(|a| a.label())
             .collect();

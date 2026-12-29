@@ -11,6 +11,7 @@ rust_i18n::i18n!("locales", fallback = "en");
 mod app_menu;
 mod blur_ahead;
 mod color_window;
+mod commands;
 mod compressor_panel;
 mod disk_caches;
 mod eq_panel;
@@ -22,6 +23,7 @@ mod hw_decode;
 mod i18n;
 mod icons;
 mod keyframe_editor;
+mod keymap;
 mod langpacks;
 mod library;
 mod library_copy;
@@ -51,6 +53,7 @@ mod proxy_worker;
 mod render_ahead;
 mod settings;
 mod settings_dialog;
+mod shortcuts_page;
 mod silence_dialog;
 mod slip_viewer;
 mod speed_dialog;
@@ -4248,6 +4251,7 @@ fn timeline_tool_button(
 ) -> egui::Response {
     let icon = match tool {
         timeline_ui::TimelineTool::Select => Icon::Select,
+        timeline_ui::TimelineTool::Razor => Icon::Razor,
         timeline_ui::TimelineTool::Slip => Icon::Slip,
     };
     let mut response = icons::icon_button(ui, icon, *current == tool, hint);
@@ -5164,7 +5168,9 @@ impl VenturiApp {
                             ui,
                             Icon::Magnet,
                             &mut self.snapping_enabled,
-                            t!("toolbar.snapping").into_owned(),
+                            self.settings
+                                .keymap
+                                .menu_label(&t!("toolbar.snapping"), Action::ToggleSnapping),
                         );
                         tool_toggle(
                             ui,
@@ -5180,6 +5186,12 @@ impl VenturiApp {
                             tool,
                             timeline_ui::TimelineTool::Select,
                             keymap.menu_label(&t!("toolbar.select_tool"), Action::SelectTool),
+                        );
+                        timeline_tool_button(
+                            ui,
+                            tool,
+                            timeline_ui::TimelineTool::Razor,
+                            keymap.menu_label(&t!("toolbar.razor_tool"), Action::RazorTool),
                         );
                         timeline_tool_button(
                             ui,

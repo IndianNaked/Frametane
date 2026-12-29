@@ -4,8 +4,7 @@ fn dialog() -> SettingsDialog {
     SettingsDialog {
         mcp_forced: false,
         section: Section::Cache,
-        capture: None,
-        notice: None,
+        shortcuts: ShortcutsPage::default(),
         confirm_remove: None,
         confirm_clear: None,
         input_devices: Vec::new(),

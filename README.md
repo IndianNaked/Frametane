@@ -76,6 +76,9 @@ the part that has to be perfect.
   delete, compound clips, copy/paste properties, copy/paste of clips and
   media between projects and Venturi windows, magnet snapping, clip speed
   from 1% to 10,000%, unlimited undo with a jumpable history.
+- **A key for everything.** A razor tool, ripple trims, nudges and about 180
+  other commands, each with as many keys or mouse side buttons as you like:
+  search them by name or by key in Settings > Keyboard shortcuts.
 - **A library shared by all projects.** Media and compound clips you reuse
   everywhere, and property presets (a 2x punch-in with its easing, a drop
   shadow, a voice level) applied with a drag or a shortcut, timed from the

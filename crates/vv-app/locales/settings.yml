@@ -304,8 +304,41 @@ settings.input_device_default:
   en: System default
   it: Predefinito di sistema
 settings.shortcuts_hint:
-  en: Click a shortcut and press the new keys (Esc cancels).
-  it: Clicca una scorciatoia e premi i tasti nuovi (Esc annulla).
+  en: Click a shortcut and press the new keys or mouse side button (Esc cancels).
+  it: Clicca una scorciatoia e premi i tasti nuovi o un tasto laterale del mouse (Esc annulla).
+settings.shortcuts_search:
+  en: "Search commands"
+  it: "Cerca comandi"
+settings.shortcuts_find_key:
+  en: "Find by key"
+  it: "Trova per tasto"
+settings.shortcuts_find_key_hint:
+  en: "Click, then press a key to see what uses it"
+  it: "Clicca, poi premi un tasto per vedere cosa lo usa"
+settings.shortcuts_all:
+  en: "All"
+  it: "Tutti"
+settings.shortcuts_assigned:
+  en: "With keys"
+  it: "Con tasti"
+settings.shortcuts_unassigned:
+  en: "Without keys"
+  it: "Senza tasti"
+settings.shortcuts_changed:
+  en: "Changed"
+  it: "Modificati"
+settings.shortcuts_none_found:
+  en: "No command found"
+  it: "Nessun comando trovato"
+settings.shortcut_reset:
+  en: "Back to the default keys"
+  it: "Torna ai tasti predefiniti"
+settings.shortcut_reset_took:
+  en: "Keys of \"%{action}\" removed from: %{actions}"
+  it: "Tasti di \"%{action}\" tolti da: %{actions}"
+settings.restore_defaults_confirm:
+  en: "Click again to reset every shortcut"
+  it: "Clicca di nuovo per reimpostare tutte le scorciatoie"
 settings.shortcut_taken_from:
   en: "%{shortcut} removed from: %{actions}"
   it: "%{shortcut} tolta da: %{actions}"
@@ -325,6 +358,12 @@ settings.save_failed:
   en: "Could not save the settings: %{error}"
   it: "Impossibile salvare le impostazioni: %{error}"
 
+key.mouse4:
+  en: Mouse 4
+  it: Mouse 4
+key.mouse5:
+  en: Mouse 5
+  it: Mouse 5
 key.space:
   en: Space
   it: Spazio
@@ -332,18 +371,6 @@ key.delete:
   en: Del
   it: Canc
 
-action_category.playback:
-  en: Playback
-  it: Riproduzione
-action_category.edit:
-  en: Edit
-  it: Modifica
-action_category.file:
-  en: File
-  it: File
-action_category.timeline:
-  en: Timeline
-  it: Timeline
 
 action.toggle_playback:
   en: Play/pause

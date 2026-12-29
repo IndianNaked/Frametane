@@ -798,3 +798,99 @@ fn a_new_marker_reusing_a_deleted_id_is_not_selected() {
     h.drag(from, egui::vec2(10.0 * PX_PER_FRAME, 0.0));
     assert_eq!(h.markers(), [(20, 0), (30, 0), (110, 0)]);
 }
+
+/// A video and its linked audio, 0-100, and an unlinked clip on V2.
+fn razor_harness() -> Harness {
+    let clip = |id, group| {
+        let mut clip = Clip::from_source_range(
+            ClipId(id),
+            ClipSource::SolidColor,
+            0,
+            100,
+            0,
+            Rational::one(),
+        );
+        clip.linked_group = group;
+        clip
+    };
+    let track = |kind, clip| {
+        let mut track = Track::new(kind);
+        track.insert_sorted(clip);
+        track
+    };
+    let group = Some(vv_core::LinkGroupId(1));
+    let mut h = Harness::new(vec![
+        track(TrackKind::Video, clip(1, group)),
+        track(TrackKind::Video, clip(2, None)),
+        track(TrackKind::Audio, clip(3, group)),
+    ]);
+    h.state.tool = TimelineTool::Razor;
+    h.frame(Vec::new());
+    h
+}
+
+impl Harness {
+    fn clips_per_track(&self) -> Vec<usize> {
+        let tracks = &self.project.timelines[self.timeline_id].tracks;
+        tracks.iter().map(|t| t.clips.len()).collect()
+    }
+
+    fn at_frame(&self, clip: ClipId, frame: f32) -> egui::Pos2 {
+        let rect = self.rect(clip);
+        egui::pos2(rect.left() + frame * PX_PER_FRAME, rect.center().y)
+    }
+}
+
+#[test]
+fn the_razor_cuts_the_clip_and_its_linked_one_where_clicked() {
+    let mut h = razor_harness();
+    h.click(h.at_frame(ClipId(1), 40.0));
+    assert_eq!(h.clips_per_track(), [2, 1, 2]);
+    let left = h.clip(0, ClipId(1));
+    assert_eq!((left.timeline_start, left.timeline_len), (0, 40));
+    assert_eq!(h.history.position(), 1);
+    assert_eq!(h.state.tool, TimelineTool::Razor);
+}
+
+#[test]
+fn the_razor_cuts_only_the_clip_with_alt_and_every_track_with_shift() {
+    let mut h = razor_harness();
+    h.modifiers = egui::Modifiers::ALT;
+    h.click(h.at_frame(ClipId(1), 40.0));
+    assert_eq!(h.clips_per_track(), [2, 1, 1]);
+
+    let mut h = razor_harness();
+    h.modifiers = egui::Modifiers::SHIFT;
+    h.click(h.at_frame(ClipId(1), 40.0));
+    assert_eq!(h.clips_per_track(), [2, 2, 2]);
+}
+
+#[test]
+fn a_razor_click_that_moves_cuts_where_it_was_pressed() {
+    let mut h = razor_harness();
+    h.drag(h.at_frame(ClipId(2), 60.0), egui::vec2(30.0, 0.0));
+    assert_eq!(h.clips_per_track(), [1, 2, 1]);
+    let left = h.clip(1, ClipId(2));
+    assert_eq!((left.timeline_start, left.timeline_len), (0, 60));
+    assert!(h.no_gesture());
+}
+
+#[test]
+fn the_razor_spares_locked_tracks() {
+    let mut h = razor_harness();
+    h.project.timelines[h.timeline_id].tracks[0].locked = true;
+    h.frame(Vec::new());
+    h.click(h.at_frame(ClipId(1), 40.0));
+    assert_eq!(h.clips_per_track(), [1, 1, 1]);
+}
+
+#[test]
+fn fit_shows_the_whole_timeline() {
+    let mut h = razor_harness();
+    h.state.pixels_per_sec *= 6.0;
+    h.state.fit_requested = true;
+    h.frame(Vec::new());
+    h.frame(Vec::new());
+    let width = h.rect(ClipId(1)).width();
+    assert!((900.0..1200.0).contains(&width), "{width}");
+}
