@@ -8,8 +8,8 @@ use crate::settings::{Action, Keymap, Shortcut};
 /// What the next keys pressed are for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Capture {
-    /// Replaces the `slot`-th shortcut, or adds one if `None`.
-    Assign { action: Action, slot: Option<usize> },
+    /// They replace those of the action or, with `add`, join them.
+    Record { action: Action, add: bool },
     /// Shows the actions using them.
     Find,
 }
@@ -66,20 +66,37 @@ impl ShortcutsPage {
         let Some(capture) = self.capture else {
             return false;
         };
-        let Some(shortcut) = ctx.input(|i| i.events.iter().find_map(Shortcut::captured)) else {
+        // With the Windows key held the keys belong to Windows.
+        let pressed = ctx.input(|i| {
+            let windows = i.key_down(egui::Key::SuperLeft) || i.key_down(egui::Key::SuperRight);
+            let mut events = i.events.iter();
+            events.find_map(Shortcut::captured).filter(|_| !windows)
+        });
+        let Some(shortcut) = pressed else {
             return false;
         };
         self.capture = None;
-        if shortcut == Shortcut::plain(egui::Key::Escape) {
-            return false;
-        }
+        let escape = shortcut.key == egui::Key::Escape.into();
         match capture {
             Capture::Find => {
-                self.key = Some(shortcut);
+                if !escape {
+                    self.key = Some(shortcut);
+                }
                 false
             }
-            Capture::Assign { action, slot } => {
-                let stolen = keymap.assign(action, slot, shortcut);
+            Capture::Record { action, .. }
+                if escape || shortcut == Shortcut::plain(egui::Key::Delete) =>
+            {
+                keymap.clear(action);
+                self.notice = None;
+                true
+            }
+            Capture::Record { action, add } => {
+                let stolen = if add {
+                    keymap.add(action, shortcut)
+                } else {
+                    keymap.set(action, shortcut)
+                };
                 self.notice = (!stolen.is_empty()).then(|| {
                     t!(
                         "settings.shortcut_taken_from",
@@ -121,6 +138,10 @@ impl ShortcutsPage {
     /// Whether the keymap changed.
     pub fn show(&mut self, ui: &mut egui::Ui, keymap: &mut Keymap) -> bool {
         let mut changed = false;
+        // Before the buttons: the one clicked starts recording on release.
+        if ui.input(|i| i.pointer.primary_pressed()) {
+            self.capture = None;
+        }
         ui.label(t!("settings.shortcuts_hint"));
         self.filters(ui);
         if let Some(notice) = &self.notice {
@@ -181,7 +202,7 @@ impl ShortcutsPage {
                 .on_hover_text(t!("settings.shortcuts_find_key_hint"))
                 .clicked()
             {
-                self.capture = (!finding).then_some(Capture::Find);
+                self.capture = Some(Capture::Find);
             }
             if self.key.is_some() && ui.small_button("x").clicked() {
                 self.key = None;
@@ -207,7 +228,7 @@ impl ShortcutsPage {
                         ui.add(egui::Label::new(action.label()).truncate());
                     },
                 );
-                changed |= self.bindings(ui, keymap, action);
+                self.record_button(ui, keymap, action);
                 if !keymap.is_default(action)
                     && ui
                         .small_button("↺")
@@ -231,48 +252,30 @@ impl ShortcutsPage {
         changed
     }
 
-    fn bindings(&mut self, ui: &mut egui::Ui, keymap: &mut Keymap, action: Action) -> bool {
-        let capture = self.capture;
-        let waiting = |slot| capture == Some(Capture::Assign { action, slot });
-        let mut remove = None;
-        for (slot, shortcut) in keymap.shortcuts(action).iter().enumerate() {
-            let text = if waiting(Some(slot)) {
-                t!("settings.press_a_key").into_owned()
-            } else {
-                shortcut.to_string()
-            };
-            if ui.button(text).clicked() {
-                self.capture = Some(Capture::Assign {
-                    action,
-                    slot: Some(slot),
-                });
-            }
-            if ui
-                .small_button("x")
-                .on_hover_text(t!("settings.remove"))
-                .clicked()
-            {
-                remove = Some(slot);
-            }
-        }
-        let add = if waiting(None) {
-            t!("settings.press_a_key")
+    fn record_button(&mut self, ui: &mut egui::Ui, keymap: &Keymap, action: Action) {
+        const WIDTH: f32 = 170.0;
+        let recording =
+            matches!(self.capture, Some(Capture::Record { action: a, .. }) if a == action);
+        let shortcuts = keymap.shortcuts(action);
+        let text = if recording {
+            t!("settings.press_a_key").into()
+        } else if shortcuts.is_empty() {
+            egui::RichText::new(t!("settings.shortcut_unbound")).weak()
         } else {
-            "+".into()
+            let keys: Vec<String> = shortcuts.iter().map(Shortcut::to_string).collect();
+            keys.join("  /  ").into()
         };
+        let button = egui::Button::new(text)
+            .selected(recording)
+            .min_size(egui::vec2(WIDTH, 0.0));
         if ui
-            .small_button(add)
-            .on_hover_text(t!("settings.add_shortcut"))
+            .add(button)
+            .on_hover_text(t!("settings.shortcut_record_hint"))
             .clicked()
         {
-            self.capture = Some(Capture::Assign { action, slot: None });
+            let add = ui.input(|i| i.modifiers.shift);
+            self.capture = Some(Capture::Record { action, add });
         }
-        if let Some(slot) = remove {
-            keymap.remove(action, slot);
-            self.capture = None;
-            return true;
-        }
-        false
     }
 
     /// On the second click: there can be a lot to lose.

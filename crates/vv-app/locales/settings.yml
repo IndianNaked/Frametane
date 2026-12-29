@@ -304,8 +304,8 @@ settings.input_device_default:
   en: System default
   it: Predefinito di sistema
 settings.shortcuts_hint:
-  en: Click a shortcut and press the new keys or mouse side button (Esc cancels).
-  it: Clicca una scorciatoia e premi i tasti nuovi o un tasto laterale del mouse (Esc annulla).
+  en: Click a command's keys, then press the new ones. Esc or Delete leaves it unbound.
+  it: Clicca i tasti di un comando, poi premi quelli nuovi. Esc o Canc lo lascia senza tasti.
 settings.shortcuts_search:
   en: "Search commands"
   it: "Cerca comandi"
@@ -319,10 +319,10 @@ settings.shortcuts_all:
   en: "All"
   it: "Tutti"
 settings.shortcuts_assigned:
-  en: "With keys"
+  en: "Bound"
   it: "Con tasti"
 settings.shortcuts_unassigned:
-  en: "Without keys"
+  en: "Unbound"
   it: "Senza tasti"
 settings.shortcuts_changed:
   en: "Changed"
@@ -351,9 +351,12 @@ settings.press_a_key:
 settings.remove:
   en: Remove
   it: Rimuovi
-settings.add_shortcut:
-  en: Add shortcut
-  it: Aggiungi scorciatoia
+settings.shortcut_unbound:
+  en: Unbound
+  it: Nessun tasto
+settings.shortcut_record_hint:
+  en: "Click, then press the new keys. Shift+click keeps the current keys and adds more."
+  it: "Clicca, poi premi i tasti nuovi. Maiusc+clic tiene quelli attuali e ne aggiunge altri."
 settings.save_failed:
   en: "Could not save the settings: %{error}"
   it: "Impossibile salvare le impostazioni: %{error}"

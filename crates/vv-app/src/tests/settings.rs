@@ -60,7 +60,7 @@ fn clear_mark_shortcuts_use_alt_i_o_and_x() {
 #[test]
 fn assigning_a_shortcut_takes_it_away_from_other_actions() {
     let mut keymap = Keymap::default();
-    let stolen = keymap.assign(Action::Split, Some(0), Shortcut::plain(egui::Key::D));
+    let stolen = keymap.set(Action::Split, Shortcut::plain(egui::Key::D));
     assert_eq!(stolen, vec![Action::ToggleDisabled]);
     assert_eq!(
         keymap.shortcuts(Action::Split),
@@ -76,8 +76,8 @@ fn save_then_load_keeps_custom_shortcuts_and_defaults_for_the_rest() {
     let mut settings = Settings::default();
     settings
         .keymap
-        .assign(Action::Split, Some(0), Shortcut::ctrl(egui::Key::K));
-    settings.keymap.remove(Action::ZoomIn, 1);
+        .set(Action::Split, Shortcut::ctrl(egui::Key::K));
+    settings.keymap.clear(Action::ZoomIn);
     settings.language = Language::Italian;
     settings.proxy_enabled = true;
     settings.proxy_quality = ProxyQuality::High;

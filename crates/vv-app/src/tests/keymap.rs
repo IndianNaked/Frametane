@@ -109,8 +109,8 @@ fn an_old_default_is_updated_and_a_choice_is_kept() {
 #[test]
 fn a_saved_keymap_loads_the_same() {
     let mut keymap = Keymap::default();
-    keymap.assign(Action::RazorTool, None, Shortcut::plain(Trigger::Mouse5));
-    keymap.remove(Action::Split, 0);
+    keymap.add(Action::RazorTool, Shortcut::plain(Trigger::Mouse5));
+    keymap.clear(Action::Split);
     assert_eq!(
         Keymap::from_saved(keymap.to_saved(), KEYMAP_VERSION),
         keymap
@@ -158,7 +158,7 @@ fn shift_on_a_symbol_goes_to_the_action_that_asks_for_it() {
         [Action::NudgeLeft]
     );
     let with_shift = Shortcut::plain(Key::Comma).shifted();
-    keymap.assign(Action::NudgeLeft10, None, with_shift);
+    keymap.add(Action::NudgeLeft10, with_shift);
     assert_eq!(
         commanded(&keymap, shift, key(Key::Comma, shift)),
         [Action::NudgeLeft10]
@@ -168,7 +168,7 @@ fn shift_on_a_symbol_goes_to_the_action_that_asks_for_it() {
 #[test]
 fn a_reset_takes_the_default_keys_back() {
     let mut keymap = Keymap::default();
-    keymap.assign(Action::Split, Some(0), Shortcut::plain(Key::C));
+    keymap.set(Action::Split, Shortcut::plain(Key::C));
     assert!(!keymap.is_default(Action::RazorTool));
     assert_eq!(keymap.reset(Action::RazorTool), [Action::Split]);
     assert!(keymap.is_default(Action::RazorTool));

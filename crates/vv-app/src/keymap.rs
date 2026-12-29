@@ -669,15 +669,15 @@ impl Keymap {
         }
     }
 
-    /// Assigns `shortcut` to `action` (replacing `slot`, or in addition if
-    /// `None`), removing it from any other action. Returns the actions it
-    /// was taken away from.
-    pub fn assign(
-        &mut self,
-        action: Action,
-        slot: Option<usize>,
-        shortcut: Shortcut,
-    ) -> Vec<Action> {
+    /// Makes `shortcut` the only one of `action`. Returns the actions it was
+    /// taken away from.
+    pub fn set(&mut self, action: Action, shortcut: Shortcut) -> Vec<Action> {
+        self.clear(action);
+        self.add(action, shortcut)
+    }
+
+    /// As `set`, keeping the shortcuts `action` has.
+    pub fn add(&mut self, action: Action, shortcut: Shortcut) -> Vec<Action> {
         let mut stolen = Vec::new();
         let bindings = Arc::make_mut(&mut self.bindings);
         for (&other, shortcuts) in bindings.iter_mut() {
@@ -687,25 +687,14 @@ impl Keymap {
             }
         }
         let shortcuts = bindings.entry(action).or_default();
-        match slot.filter(|&i| i < shortcuts.len()) {
-            Some(i) => shortcuts[i] = shortcut,
-            None => shortcuts.push(shortcut),
+        if !shortcuts.contains(&shortcut) {
+            shortcuts.push(shortcut);
         }
-        let mut seen = Vec::new();
-        shortcuts.retain(|s| {
-            let first = !seen.contains(s);
-            seen.push(*s);
-            first
-        });
         stolen
     }
 
-    pub fn remove(&mut self, action: Action, slot: usize) {
-        if let Some(shortcuts) = Arc::make_mut(&mut self.bindings).get_mut(&action)
-            && slot < shortcuts.len()
-        {
-            shortcuts.remove(slot);
-        }
+    pub fn clear(&mut self, action: Action) {
+        Arc::make_mut(&mut self.bindings).insert(action, Vec::new());
     }
 
     pub fn is_default(&self, action: Action) -> bool {
@@ -715,11 +704,11 @@ impl Keymap {
     /// Gives `action` its default keys back, taking them from the actions
     /// using them, which are returned.
     pub fn reset(&mut self, action: Action) -> Vec<Action> {
-        Arc::make_mut(&mut self.bindings).insert(action, Vec::new());
+        self.clear(action);
         action
             .default_shortcuts()
             .into_iter()
-            .flat_map(|shortcut| self.assign(action, None, shortcut))
+            .flat_map(|shortcut| self.add(action, shortcut))
             .collect()
     }
 

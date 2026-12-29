@@ -4467,11 +4467,9 @@ fn save_shortcut_with_title_focus(focus: bool, plain: bool) {
     });
     previous.textures_delta.clear();
     let modifiers = if plain {
-        app.settings.keymap.assign(
-            Action::SaveProject,
-            Some(0),
-            settings::Shortcut::plain(egui::Key::S),
-        );
+        app.settings
+            .keymap
+            .set(Action::SaveProject, settings::Shortcut::plain(egui::Key::S));
         egui::Modifiers::NONE
     } else {
         egui::Modifiers::COMMAND | egui::Modifiers::CTRL
