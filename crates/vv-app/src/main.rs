@@ -5562,6 +5562,7 @@ fn main() -> eframe::Result<()> {
             wgpu_setup,
             ..Default::default()
         },
+        window_builder: Some(Box::new(with_usable_window)),
         ..Default::default()
     };
 
@@ -5624,6 +5625,22 @@ fn main() -> eframe::Result<()> {
             Ok(Box::new(app))
         }),
     )
+}
+
+/// On Windows eframe saves the window closed while minimized with no size,
+/// and would open it again as a tiny one.
+fn with_usable_window(mut viewport: egui::ViewportBuilder) -> egui::ViewportBuilder {
+    const MIN_USABLE: egui::Vec2 = egui::vec2(320.0, 240.0);
+    if viewport
+        .inner_size
+        .is_some_and(|size| size.x < MIN_USABLE.x || size.y < MIN_USABLE.y)
+    {
+        viewport.position = None;
+        // A size would win over the maximized one.
+        viewport.inner_size = None;
+        viewport.maximized = Some(true);
+    }
+    viewport
 }
 
 /// Keeps FPS Monitor's Vulkan layer out of this process: it crashes any program

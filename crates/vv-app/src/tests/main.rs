@@ -5938,3 +5938,20 @@ fn every_stream_dropped_on_the_new_audio_track_zone_gets_a_new_track() {
     let tl = &app.session.project.timelines[timeline_id];
     assert_eq!(tl.tracks[3].kind, TrackKind::Video);
 }
+
+#[test]
+fn a_window_closed_while_minimized_opens_usable() {
+    let saved = egui::ViewportBuilder::default()
+        .with_position([-32000.0, -32000.0])
+        .with_inner_size([64.0, 64.0])
+        .with_maximized(false);
+    let opened = with_usable_window(saved);
+    assert_eq!(opened.maximized, Some(true));
+    assert_eq!(opened.position, None);
+    assert_eq!(opened.inner_size, None);
+
+    let chosen = egui::ViewportBuilder::default()
+        .with_position([10.0, 20.0])
+        .with_inner_size([900.0, 600.0]);
+    assert_eq!(with_usable_window(chosen.clone()), chosen);
+}
