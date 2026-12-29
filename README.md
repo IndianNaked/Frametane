@@ -1,3 +1,27 @@
+> [!NOTE]
+> **This is an unofficial fork of [Venturi](https://github.com/VenturiVideo/Venturi)**,
+> adding Windows support and features for editing game clips. It is not
+> affiliated with or endorsed by the Venturi project: please report problems
+> with this version here, not there.
+>
+> What it adds:
+> - **Windows 10/11 x64**: scripts to set up, build and package it. See
+>   [Building on Windows](docs/BUILDING.md#building-on-windows).
+> - **Motion blur for game clips**: per clip, played live in the preview before
+>   any export, with presets and sharp HUDs. See [how it works and its
+>   limits](docs/MOTION_BLUR.md).
+>
+> Tested on one PC, with an AMD RX 9070 XT; NVIDIA and Intel GPUs are untested.
+> The port and the motion blur were written with Claude Code.
+>
+> Thanks to the [Venturi](https://github.com/VenturiVideo/Venturi) authors, whose
+> editor this is, to [Open-SVPFlow](https://github.com/Z1xus/open-svpflow), which
+> makes the motion blur, and to
+> [Interpolini](https://github.com/Z1xus/interpolini), studied as a reference.
+>
+> Everything below is the original README. Its downloads and links are those of
+> the original project, without these additions.
+
 <div align="center">
 
 <img src="media/icons/png/vv-icon-256.png" width="128" alt="Venturi logo">
