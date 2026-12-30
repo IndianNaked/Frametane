@@ -99,3 +99,24 @@ fn generate_thumbnail_reads_a_jpeg_without_seeking_past_its_only_frame() {
     assert!(pixels.iter().all(|pixel| pixel[3] == 255));
     assert!(pixels.iter().any(|pixel| pixel != &pixels[0]));
 }
+
+#[test]
+fn a_very_tall_picture_gets_a_thumbnail_a_texture_can_hold() {
+    let dir = crate::test_support::TempDir::new("vv-media-thumbnail-test");
+    let path = dir.join("tall.png");
+    crate::test_support::ffmpeg(
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=red:size=64x12000:rate=1:duration=1",
+            "-frames:v",
+            "1",
+            "-update",
+            "1",
+        ],
+        &path,
+    );
+    let thumb = generate_thumbnail(&path, 1.0, 96).unwrap();
+    assert_eq!((thumb.width, thumb.height), (1, 96));
+}

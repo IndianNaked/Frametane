@@ -13,6 +13,23 @@ pub const MIN_TIMELINE_FPS: f64 = 1.0;
 pub const MAX_TIMELINE_FPS: f64 = 1000.0;
 pub const TIMELINE_DIMENSIONS: std::ops::RangeInclusive<u32> = 16..=16384;
 
+/// Longest side of a texture, and so of a decoded frame: every desktop GPU
+/// has it, and asking the device for more would shut some out.
+pub const MAX_TEXTURE_SIDE: u32 = 8192;
+
+/// `size` scaled down with its aspect until both sides fit `max_side`.
+pub fn size_within((width, height): (u32, u32), max_side: u32) -> (u32, u32) {
+    let longest = width.max(height);
+    if longest <= max_side {
+        return (width, height);
+    }
+    let fit = |v: u32| {
+        let scaled = v as f64 * max_side as f64 / longest as f64;
+        ((scaled / 2.0).round() as u32 * 2).clamp(2, max_side)
+    };
+    (fit(width), fit(height))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TimelineFormat {
     pub fps: Rational,

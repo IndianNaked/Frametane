@@ -539,6 +539,18 @@ impl OutputFrame {
         }
     }
 
+    /// Reduced to what a texture of `device` can hold: a timeline can be larger.
+    fn held_by(self, device: &wgpu::Device) -> Self {
+        let max_side = device.limits().max_texture_dimension_2d;
+        let (width, height) =
+            vv_core::timeline_format::size_within((self.width, self.height), max_side);
+        Self {
+            width,
+            height,
+            ..self
+        }
+    }
+
     /// No larger than the timeline divided by `divisor`, same aspect: a
     /// cheaper preview on a weak GPU.
     pub fn reduced(self, divisor: u32) -> Self {
@@ -1218,7 +1230,7 @@ fn work_format(precision: ProcessingPrecision, float_work: bool) -> wgpu::Textur
 /// textures on GL).
 pub fn device_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
     wgpu::Limits {
-        max_texture_dimension_2d: 8192,
+        max_texture_dimension_2d: vv_core::timeline_format::MAX_TEXTURE_SIDE,
         ..wgpu::Limits::default()
     }
     .or_worse_values_from(&adapter.limits())
@@ -1729,6 +1741,7 @@ impl Compositor {
         progress: f32,
         output: OutputFrame,
     ) -> PooledTexture {
+        let output = output.held_by(&self.device);
         let a = self.compose(std::slice::from_ref(from), output, TRANSPARENT);
         let b = self.compose(std::slice::from_ref(to), output, TRANSPARENT);
         let out = self.scratch_texture(output.width, output.height);
@@ -1814,6 +1827,7 @@ impl Compositor {
         output: OutputFrame,
         clear: wgpu::Color,
     ) -> wgpu::Texture {
+        let output = output.held_by(&self.device);
         if self.work.format == OUTPUT_FORMAT {
             // Already 8 bits: nothing to resolve.
             let target = self.output_texture(output.width, output.height);
@@ -1860,6 +1874,7 @@ impl Compositor {
     /// The stack composed into a work texture from the scratch pool, which
     /// the caller gives back.
     fn compose(&self, layers: &[Layer], output: OutputFrame, clear: wgpu::Color) -> wgpu::Texture {
+        let output = output.held_by(&self.device);
         self.compose_into(
             self.scratch_texture(output.width, output.height),
             layers,

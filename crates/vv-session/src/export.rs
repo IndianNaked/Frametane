@@ -970,6 +970,12 @@ pub fn render_frame_rgba(
         .timelines
         .get(timeline_id)
         .ok_or(ExportError::TimelineNotFound)?;
+    let texture_limit = compositor.device().limits().max_texture_dimension_2d;
+    if size.0.max(size.1) > texture_limit {
+        return Err(ExportError::failed(format!(
+            "the frame exceeds the GPU's {texture_limit}-pixel texture limit"
+        )));
+    }
     let mut provider = StreamingFrameProvider::default();
     let layers = decode_video_frame(
         project,

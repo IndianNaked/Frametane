@@ -16,7 +16,7 @@ pub struct Thumbnail {
 pub fn generate_thumbnail(
     path: &Path,
     duration_secs: f64,
-    max_width: u32,
+    max_side: u32,
 ) -> Result<Thumbnail, crate::MediaError> {
     crate::probe::ensure_init();
     let is_image = crate::probe::is_image_path(path);
@@ -32,12 +32,16 @@ pub fn generate_thumbnail(
     let (_, frame) = decoder
         .next_frame()?
         .ok_or_else(|| crate::MediaError::NoStream(path.display().to_string()))?;
-    Ok(downscale_to_rgba(&frame, max_width))
+    Ok(downscale_to_rgba(&frame, max_side))
 }
 
-fn downscale_to_rgba(frame: &FrameYuv420, max_width: u32) -> Thumbnail {
-    let width = frame.width.min(max_width).max(1);
-    let height = ((frame.height as u64 * width as u64) / frame.width.max(1) as u64).max(1) as u32;
+fn downscale_to_rgba(frame: &FrameYuv420, max_side: u32) -> Thumbnail {
+    let longest = frame.width.max(frame.height).max(1);
+    let fit = |v: u32| {
+        let scaled = v as u64 * longest.min(max_side) as u64 / longest as u64;
+        scaled.max(1) as u32
+    };
+    let (width, height) = (fit(frame.width), fit(frame.height));
     let mut rgba = Vec::with_capacity((width * height * 4) as usize);
     for ty in 0..height {
         let sy = (ty as u64 * frame.height as u64 / height as u64) as u32;

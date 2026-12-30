@@ -994,3 +994,28 @@ fn rgb_at_clamps_points_past_the_edges() {
     let frame = uniform_frame(173, 42, 26, false);
     assert_eq!(frame.rgb_at(100, 100), frame.rgb_at(3, 1));
 }
+
+#[test]
+fn a_picture_no_texture_can_hold_comes_out_reduced() {
+    let dir = crate::test_support::TempDir::new("vv-media-decode-test");
+    for (size, expected) in [("8487x64", (8192, 62)), ("64x9001", (58, 8192))] {
+        let path = dir.join(format!("{size}.jpg"));
+        crate::test_support::ffmpeg(
+            &[
+                "-f",
+                "lavfi",
+                "-i",
+                &format!("color=c=red:size={size}:rate=1:duration=1"),
+                "-frames:v",
+                "1",
+                "-update",
+                "1",
+            ],
+            &path,
+        );
+        let mut decoder = Decoder::open_image(&path).unwrap();
+        let (_, frame) = decoder.next_frame().unwrap().unwrap();
+        assert_eq!((frame.width, frame.height), expected);
+        assert_eq!(frame.y.len(), (expected.0 * expected.1) as usize);
+    }
+}

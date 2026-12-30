@@ -363,3 +363,12 @@ fn odd_sizes_and_absurd_rates_are_refused() {
     assert!(!format(fps(0), (1920, 1080)).is_valid());
     assert!(!format(Rational::new(60, 0), (1920, 1080)).is_valid());
 }
+
+#[test]
+fn size_within_keeps_the_aspect_and_what_already_fits() {
+    assert_eq!(size_within((1921, 1081), 8192), (1921, 1081));
+    assert_eq!(size_within((8192, 8192), 8192), (8192, 8192));
+    assert_eq!(size_within((8487, 7042), 8192), (8192, 6798));
+    assert_eq!(size_within((7042, 8487), 8192), (6798, 8192));
+    assert_eq!(size_within((100_000, 1), 8192), (8192, 2));
+}

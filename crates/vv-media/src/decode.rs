@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use vv_core::FrameIdx;
+use vv_core::timeline_format::MAX_TEXTURE_SIDE;
 
 pub use vv_core::ColorMatrix;
 
@@ -788,7 +789,7 @@ impl Decoder {
 
     /// Frames larger than `max` come out scaled down to fit it, with their
     /// aspect: a reduced preview uploads and caches less. Not for an image,
-    /// decoded at `open_image`.
+    /// decoded at `open_image`. What no texture can hold is always reduced.
     pub fn set_max_size(&mut self, max: Option<(u32, u32)>) {
         self.max_size = max;
     }
@@ -909,11 +910,11 @@ fn without_deprecated_range(format: Pixel) -> Pixel {
 }
 
 /// `(width, height)` scaled down to fit `max` with its aspect, even for
-/// 4:2:0; unchanged if it already fits.
+/// 4:2:0; unchanged if it already fits. Never past `MAX_TEXTURE_SIDE`.
 pub(crate) fn fitted_size((width, height): (u32, u32), max: Option<(u32, u32)>) -> (u32, u32) {
-    let Some((max_w, max_h)) = max else {
-        return (width, height);
-    };
+    let (max_w, max_h) = max.map_or((MAX_TEXTURE_SIDE, MAX_TEXTURE_SIDE), |(w, h)| {
+        (w.min(MAX_TEXTURE_SIDE), h.min(MAX_TEXTURE_SIDE))
+    });
     if width <= max_w && height <= max_h {
         return (width, height);
     }

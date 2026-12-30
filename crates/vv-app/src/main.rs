@@ -1584,7 +1584,11 @@ impl VenturiApp {
         meta: &vv_core::MediaMeta,
         import: Option<vv_session::JobId>,
     ) -> TimelineId {
-        self.ensure_timeline_with(meta.fps, (meta.width, meta.height), true, import)
+        let resolution = vv_core::timeline_format::size_within(
+            (meta.width, meta.height),
+            vv_core::timeline_format::MAX_TEXTURE_SIDE,
+        );
+        self.ensure_timeline_with(meta.fps, resolution, true, import)
     }
 
     /// Like `ensure_timeline`, but without a video track: a drop of audio only must
@@ -5306,7 +5310,8 @@ impl VenturiApp {
                         .map(|m| (m.width, m.height))
                         .filter(|&(w, h)| w > 0 && h > 0)
                         .unwrap_or((frame.width, frame.height));
-                    let output = vv_render::OutputFrame::scaled(frame.width, frame.height, native);
+                    let output = vv_render::OutputFrame::scaled(frame.width, frame.height, native)
+                        .reduced(self.preview_divisor());
                     let layer = frame_provider::OwnedLayer {
                         content: frame_provider::OwnedContent::Video {
                             source_size: native,

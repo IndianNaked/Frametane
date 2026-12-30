@@ -3499,3 +3499,24 @@ fn bench_adjustment_variants() {
         );
     }
 }
+
+#[test]
+fn an_output_larger_than_a_texture_is_composed_reduced() {
+    let compositor = Compositor::new_headless();
+    let red = Layer::new(
+        LayerContent::Solid(vv_core::Rgba {
+            r: 1.0,
+            g: 0.0,
+            b: 0.0,
+            a: 1.0,
+        }),
+        Transform::default(),
+    );
+    let output = OutputFrame::exact(16384, 64);
+    let resolved = compositor.render_layers_to_texture(std::slice::from_ref(&red), output);
+    assert_eq!((resolved.width(), resolved.height()), (8192, 32));
+    let pixels = compositor.read_rgba_texture(&resolved, 8192, 32);
+    assert_eq!(pixels[pixels.len() - 4..], [255, 0, 0, 255]);
+    let owned = compositor.render_smooth_cut_to_owned_texture(&red, &red, 0.5, output);
+    assert_eq!((owned.width(), owned.height()), (8192, 32));
+}
