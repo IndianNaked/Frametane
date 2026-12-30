@@ -585,3 +585,19 @@ fn auto_preview_resolution_keeps_at_least_the_viewer_pixels() {
     assert_eq!(auto.divisor(0.0), 1, "before the viewer is laid out");
     assert_eq!(PreviewResolution::Half.divisor(0.1), 2);
 }
+
+#[test]
+fn damaged_settings_come_back_from_the_last_good_ones() {
+    let dir = vv_media::test_support::TempDir::new("vv-settings-damaged");
+    let path = dir.join("settings.json");
+    let mut settings = Settings::load(&path);
+    settings.recent_projects = vec!["a.vvproj".into()];
+    settings.save(&path).unwrap();
+    Settings::load(&path);
+    std::fs::write(&path, b"{\"recent_pro").unwrap();
+    assert_eq!(
+        Settings::load(&path).recent_projects,
+        settings.recent_projects
+    );
+    assert!(dir.join("settings.damaged.json").exists());
+}

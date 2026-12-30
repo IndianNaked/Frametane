@@ -20,6 +20,8 @@ struct Harness {
     modifiers: egui::Modifiers,
     /// The last compound clip `show_timeline` asked to open.
     entered: Option<(TimelineId, ClipId, FrameIdx)>,
+    /// Where the last frame showed that a dragged media would land.
+    drop_ghosts: Vec<egui::Rect>,
 }
 
 impl Harness {
@@ -43,6 +45,7 @@ impl Harness {
             release_rects: std::collections::HashMap::new(),
             modifiers: egui::Modifiers::NONE,
             entered: None,
+            drop_ghosts: Vec::new(),
         };
         // Two frames: the first one only lays the panes out.
         harness.frame(Vec::new());
@@ -83,6 +86,15 @@ impl Harness {
             });
         });
         output.textures_delta.clear();
+        let ghost = egui::Color32::from_rgba_unmultiplied(120, 220, 120, 90);
+        self.drop_ghosts = output
+            .shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                egui::Shape::Rect(r) if r.fill == ghost => Some(r.rect),
+                _ => None,
+            })
+            .collect();
         self.entered = entered.or(self.entered);
     }
 
@@ -893,4 +905,59 @@ fn fit_shows_the_whole_timeline() {
     h.frame(Vec::new());
     let width = h.rect(ClipId(1)).width();
     assert!((900.0..1200.0).contains(&width), "{width}");
+}
+
+#[test]
+fn a_dragged_video_shows_every_audio_around_what_is_there() {
+    let track = |kind, clip: Option<u64>| {
+        let mut track = Track::new(kind);
+        if let Some(id) = clip {
+            let (source, one) = (ClipSource::SolidColor, Rational::one());
+            track.insert_sorted(Clip::from_source_range(ClipId(id), source, 0, 400, 0, one));
+        }
+        track
+    };
+    let mut h = Harness::new(vec![
+        track(TrackKind::Video, None),
+        track(TrackKind::Video, Some(1)),
+        track(TrackKind::Audio, None),
+        track(TrackKind::Audio, Some(2)),
+        track(TrackKind::Audio, None),
+    ]);
+    let media_id = h.project.media_pool.insert(vv_core::MediaItem {
+        path: "/tmp/vv-streams.mp4".into(),
+        meta: vv_core::MediaMeta {
+            duration_frames: 100,
+            fps: Rational::new(25, 1),
+            width: 320,
+            height: 240,
+            has_video: true,
+            has_audio: true,
+            sample_rate: 48000,
+            channels: 2,
+            audio_streams: 3,
+            file: Default::default(),
+        },
+        content_hash: 1,
+        compound: None,
+        folder: None,
+    });
+    let (v2, a2) = (h.rect(ClipId(1)), h.rect(ClipId(2)));
+    let pitch = h.state.row_height;
+    let set = MediaDragSet::one(MediaDrag::whole(
+        media_id,
+        &h.project.media_pool[media_id].meta,
+    ));
+    egui::DragAndDrop::set_payload(&h.ctx, set);
+    let on_v1 = egui::pos2(v2.left() + 50.0, v2.center().y + pitch);
+    h.frame(vec![egui::Event::PointerMoved(on_v1)]);
+    h.frame(vec![egui::Event::PointerMoved(on_v1)]);
+
+    let rows: Vec<i32> = h
+        .drop_ghosts
+        .iter()
+        .map(|r| ((r.center().y - a2.center().y) / pitch).round() as i32)
+        .collect();
+    assert_eq!(rows.len(), 4, "{rows:?}");
+    assert_eq!(rows[1..], [-1, 1, 2], "A1, A3 and a new A4");
 }

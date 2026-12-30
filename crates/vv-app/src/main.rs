@@ -13,6 +13,7 @@ mod blur_ahead;
 mod color_window;
 mod commands;
 mod compressor_panel;
+mod crash_log;
 mod disk_caches;
 mod eq_panel;
 mod export_dialog;
@@ -64,7 +65,9 @@ mod timeline_format_ui;
 mod timeline_ui;
 mod transcript_panel;
 mod transport;
+mod versions_window;
 mod viewer_overlay;
+mod viewer_pick;
 mod viewer_waveform;
 mod viewer_zoom;
 mod voiceover;
@@ -445,6 +448,8 @@ struct VenturiApp {
     /// Transform handles over the viewer (button under the viewer).
     show_transform_overlay: bool,
     overlay_drag: Option<viewer_overlay::OverlayDrag>,
+    /// Where the last click in the viewer was, and what it selected.
+    viewer_pick: Option<(egui::Pos2, ClipId)>,
 
     /// X and Y zoom of the Transform panel kept together (the lock between the
     /// two fields): a UI preference, not a project one.
@@ -506,6 +511,10 @@ struct VenturiApp {
     auto_save: Option<vv_session::recovery::AutoSave>,
     /// Newer unsaved work of the project just opened.
     recovery_offer: Option<vv_session::recovery::Recovered>,
+    versions_window: Option<versions_window::VersionsWindow>,
+    running: Option<crash_log::Running>,
+    /// The log of the last run, if it did not end well.
+    crashed: Option<PathBuf>,
     /// The user already answered for the exit: the next close request
     /// goes through.
     quit_confirmed: bool,
@@ -622,6 +631,7 @@ impl Default for VenturiApp {
             snapping_enabled: true,
             show_transform_overlay: true,
             overlay_drag: None,
+            viewer_pick: None,
             zoom_link: true,
             properties_tab: PropertiesTab::Video,
             fonts: FontCatalog::default(),
@@ -660,6 +670,9 @@ impl Default for VenturiApp {
             pending_project_switch: None,
             project_manager: None,
             auto_save: None,
+            versions_window: None,
+            running: None,
+            crashed: None,
             recovery_offer: None,
             quit_confirmed: false,
             project_error: None,
@@ -3192,6 +3205,19 @@ impl VenturiApp {
             self.overlay_drag = None;
             return;
         }
+        self.show_transform_handles(ui, rect, area, video_targets, pending);
+        // On top, to get the clicks; the drags still reach the handles.
+        self.pick_in_viewer(ui, rect, area, video_targets);
+    }
+
+    fn show_transform_handles(
+        &mut self,
+        ui: &egui::Ui,
+        rect: egui::Rect,
+        area: egui::Rect,
+        video_targets: &[PanelTarget],
+        pending: &mut Vec<BoxedCommand>,
+    ) {
         let visible = self.show_transform_overlay
             && self.browsing.is_none()
             && !self.is_timeline_playing()
@@ -4449,14 +4475,26 @@ impl eframe::App for VenturiApp {
     /// in `ui()` thus ends up on disk without writing it on every resize.
     fn save(&mut self, _storage: &mut dyn eframe::Storage) {
         self.persist_settings();
+        crash_log::limit_size();
     }
 
     // Quitting mid-scan is not a crash: keep the next launch from blaming the
     // bundle that is still loading.
     fn on_exit(&mut self) {
+        if let Some(running) = self.running.take() {
+            running.ended();
+        }
         self.abandon_plugin_scan();
-        if let Some(auto_save) = self.auto_save.take() {
+        let Some(auto_save) = self.auto_save.take() else {
+            return;
+        };
+        if self.mcp_borrow_session().is_none() {
+            return;
+        }
+        if self.quit_confirmed || !self.has_unsaved_changes() {
             auto_save.end();
+        } else {
+            auto_save.interrupted(&self.session, &self.project_label());
         }
     }
 }
@@ -4492,6 +4530,7 @@ impl VenturiApp {
 
     fn start_auto_save(&mut self) {
         if let Some(dir) = project_manager::recovery_dir() {
+            self.session.versions = project_manager::versions();
             let interval = autosave_interval(&self.settings);
             self.auto_save = Some(vv_session::recovery::AutoSave::new(dir, interval));
         }
@@ -4508,7 +4547,7 @@ impl VenturiApp {
         if let Some(mut auto_save) = self.auto_save.take() {
             if self.settings.autosave_project
                 && !self.is_timeline_playing()
-                && auto_save.is_due(&self.session)
+                && auto_save.is_project_due(&self.session)
                 && let Some(path) = self.session.path().map(Path::to_path_buf)
             {
                 self.save_project_to(&path);
@@ -4519,7 +4558,13 @@ impl VenturiApp {
                 self.project_error =
                     Some(t!("project.autosave_failed", error = error).into_owned());
             }
-            if let Some(next) = auto_save.next_in() {
+            if let Some(error) = self.session.versions.as_ref().and_then(|v| v.take_error()) {
+                self.project_error = Some(t!("versions.failed", error = error).into_owned());
+            }
+            let project_next = auto_save
+                .project_due_in()
+                .filter(|_| self.settings.autosave_project && self.session.path().is_some());
+            if let Some(next) = auto_save.next_in().into_iter().chain(project_next).min() {
                 ctx.request_repaint_after(next);
             }
             self.auto_save = Some(auto_save);
@@ -4546,6 +4591,12 @@ impl VenturiApp {
 
     fn frame_ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.handle_close_request(&ui.ctx().clone());
+        for (topic, error) in [
+            ("project", &self.project_error),
+            ("preview", &self.preview_error),
+        ] {
+            crash_log::note(topic, error.as_deref().unwrap_or_default());
+        }
         self.poll_pending_dialog(&ui.ctx().clone());
         self.poll_dropped_files(&ui.ctx().clone());
         self.poll_clipboard_image();
@@ -4688,6 +4739,7 @@ impl VenturiApp {
         self.show_forced_relink_dialog(ui.ctx());
         self.show_unsaved_changes_dialog(ui);
         self.show_recovery_offer(ui);
+        self.show_versions_window(ui.ctx());
         self.show_new_timeline_dialog(ui.ctx());
         self.show_record_needs_save(ui.ctx());
         self.show_paste_image_dialog(ui.ctx());
@@ -5501,6 +5553,7 @@ fn main() -> eframe::Result<()> {
     if args.first().map(String::as_str) == Some("mcp") {
         run_mcp_command(&args[1..]);
     }
+    let mut running = crash_log::folder().and_then(crash_log::start);
     let mcp_forced = args.iter().any(|a| a == "--mcp");
     args.retain(|a| a != "--mcp");
     // Files to open at startup, as if dropped on the window: this is also how
@@ -5615,6 +5668,8 @@ fn main() -> eframe::Result<()> {
             {
                 app.wayland_dnd = wayland_dnd::WaylandDnd::start(cc);
             }
+            app.crashed = running.as_mut().and_then(|r| r.crashed.take());
+            app.running = running;
             app.start_auto_save();
             let nothing_to_open = startup_paths.is_empty();
             app.open_paths(startup_paths);
@@ -5754,6 +5809,7 @@ fn run_mcp_server(project: Option<PathBuf>) -> ! {
         }
     }
     let mut session = vv_session::Session::default();
+    session.versions = project_manager::versions();
     if let Some(path) = project
         && let Err(e) = session.open(&path)
     {

@@ -41,6 +41,8 @@ opt-level = 3
 [profile.release]
 lto = "thin"
 codegen-units = 1
+# Not in the executable: what the crash reports are read with.
+debug = "line-tables-only"
 
 # Release-like speed without the single-threaded LTO build.
 [profile.fast-release]

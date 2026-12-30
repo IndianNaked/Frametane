@@ -24,14 +24,27 @@ pub enum PersistenceError {
 /// Atomic: the file at `path` is either the previous project or the new one,
 /// never a partial write, even if saving fails or the process dies midway.
 pub fn save_project(project: &Project, path: &Path) -> Result<(), PersistenceError> {
+    save_project_text(project, path).map(drop)
+}
+
+/// `save_project`, returning what it wrote. What would not open again is an
+/// error, and leaves the file as it was.
+pub fn save_project_text(project: &Project, path: &Path) -> Result<String, PersistenceError> {
     let contents = ron::ser::to_string_pretty(project, ron::ser::PrettyConfig::default())?;
+    parse_project(&contents)?;
+    write_atomic(path, contents.as_bytes())?;
+    Ok(contents)
+}
+
+/// Replaces the file at `path` with `contents`, or leaves it as it was.
+pub fn write_atomic(path: &Path, contents: &[u8]) -> std::io::Result<()> {
     let target = resolve_links(path);
     // The rename needs only the folder's permission: this keeps a file
     // that forbids writing from being replaced.
-    let existing = match std::fs::OpenOptions::new().write(true).open(&target) {
+    let existing = match patiently(|| std::fs::OpenOptions::new().write(true).open(&target)) {
         Ok(file) => Some(file),
         Err(e) if e.kind() == ErrorKind::NotFound => None,
-        Err(e) => return Err(e.into()),
+        Err(e) => return Err(e),
     };
     let dir = match target.parent() {
         Some(dir) if !dir.as_os_str().is_empty() => dir,
@@ -43,18 +56,53 @@ pub fn save_project(project: &Project, path: &Path) -> Result<(), PersistenceErr
         copy_access(existing, &file);
     }
     drop(existing);
-    let written =
-        write_synced(file, contents.as_bytes()).and_then(|()| std::fs::rename(&tmp, &target));
+    let written = write_synced(file, contents)
+        .and_then(|()| check_written(&tmp, contents))
+        .and_then(|()| patiently(|| std::fs::rename(&tmp, &target)));
     if let Err(e) = written {
         let _ = std::fs::remove_file(&tmp);
-        return Err(e.into());
+        return Err(e);
     }
     // Makes the rename itself survive a crash; best effort.
     #[cfg(unix)]
     if let Ok(dir) = File::open(dir) {
         let _ = dir.sync_all();
     }
+    // There a folder cannot be synced; the file takes its new name along.
+    #[cfg(windows)]
+    if let Ok(file) = std::fs::OpenOptions::new().write(true).open(&target) {
+        let _ = file.sync_all();
+    }
     Ok(())
+}
+
+/// Antivirus and cloud sync hold a file for a moment after it changes, and
+/// Windows then refuses to replace it.
+fn patiently<T>(mut attempt: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    const SHARING_VIOLATION: i32 = 32;
+    for _ in 0..8 {
+        match attempt() {
+            Err(e)
+                if cfg!(windows)
+                    && (e.kind() == ErrorKind::PermissionDenied
+                        || e.raw_os_error() == Some(SHARING_VIOLATION)) =>
+            {
+                std::thread::sleep(std::time::Duration::from_millis(40));
+            }
+            done => return done,
+        }
+    }
+    attempt()
+}
+
+fn check_written(path: &Path, contents: &[u8]) -> std::io::Result<()> {
+    if std::fs::read(path)? == contents {
+        return Ok(());
+    }
+    Err(std::io::Error::new(
+        ErrorKind::InvalidData,
+        "the disk did not keep what was written",
+    ))
 }
 
 /// The file `path` leads to through its symlinks, existing or not: replacing
@@ -173,8 +221,11 @@ fn write_synced(mut file: File, contents: &[u8]) -> std::io::Result<()> {
 }
 
 pub fn load_project(path: &Path) -> Result<Project, PersistenceError> {
-    let contents = std::fs::read_to_string(path)?;
-    let mut project: Project = ron::from_str(&contents)?;
+    parse_project(&std::fs::read_to_string(path)?)
+}
+
+pub fn parse_project(contents: &str) -> Result<Project, PersistenceError> {
+    let mut project: Project = ron::from_str(contents)?;
     // `Clip::rate` is derived from the fps: recomputing it here fixes
     // projects saved before the field existed (clips at an fps different
     // from the timeline's, out of sync).

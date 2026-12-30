@@ -401,21 +401,61 @@ fn on_video(track: usize) -> TargetTracks {
 }
 
 #[test]
-fn the_audio_of_a_video_on_v2_goes_on_a2_overwriting_it() {
+fn the_audio_of_a_video_moves_around_what_is_there() {
     use TrackKind::{Audio, Video};
-    let (mut project, tl) = project_with_tracks(&[Video, Video, Audio, Audio]);
+    let (mut project, tl) = project_with_tracks(&[Video, Audio, Audio, Audio]);
     let mut history = History::default();
     put(&mut project, &mut history, tl, 2, 0, 100);
-    put(&mut project, &mut history, tl, 3, 0, 100);
 
-    let tracks = insert_av(&mut project, &mut history, tl, 1, true, on_video(1));
+    let tracks = insert_av(&mut project, &mut history, tl, 3, true, on_video(0));
 
-    assert_eq!(tracks, vec![1, 3]);
+    assert_eq!(tracks, vec![0, 1, 3, 4]);
     assert_eq!(spans(&project, tl, 2), vec![(0, 100, 0)]);
-    assert_eq!(
-        spans(&project, tl, 3),
-        vec![(0, 10, 0), (10, 60, 0), (60, 100, 60)]
-    );
+}
+
+#[test]
+fn a_track_busy_elsewhere_is_free_for_the_audio() {
+    use TrackKind::{Audio, Video};
+    let (mut project, tl) = project_with_tracks(&[Video, Audio]);
+    let mut history = History::default();
+    put(&mut project, &mut history, tl, 1, 60, 100);
+
+    let tracks = insert_av(&mut project, &mut history, tl, 1, true, on_video(0));
+
+    assert_eq!(tracks, vec![0, 1]);
+}
+
+#[test]
+fn a_replaced_video_takes_its_audio_with_it() {
+    use TrackKind::{Audio, Video};
+    let (mut project, tl) = project_with_tracks(&[Video, Audio]);
+    let mut history = History::default();
+    insert_av(&mut project, &mut history, tl, 1, true, on_video(0));
+
+    let tracks = insert_av(&mut project, &mut history, tl, 1, true, on_video(0));
+
+    assert_eq!(tracks, vec![0, 1]);
+    assert_eq!(project.timelines[tl].tracks[0].clips.len(), 1);
+    assert_eq!(project.timelines[tl].tracks[1].clips.len(), 1);
+}
+
+#[test]
+fn an_audio_overwrites_only_the_track_it_was_put_on() {
+    use TrackKind::Audio;
+    let (mut project, tl) = project_with_tracks(&[Audio, Audio]);
+    let mut history = History::default();
+    put(&mut project, &mut history, tl, 0, 0, 100);
+    put(&mut project, &mut history, tl, 1, 0, 100);
+    let on_a1 = TargetTracks {
+        video: None,
+        audio: Some(0),
+    };
+
+    let tracks = insert_av(&mut project, &mut history, tl, 2, false, on_a1);
+
+    assert_eq!(tracks, vec![0, 2]);
+    assert_eq!(spans(&project, tl, 0).len(), 3);
+    assert_eq!(spans(&project, tl, 1), vec![(0, 100, 0)]);
 }
 
 #[test]

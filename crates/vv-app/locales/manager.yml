@@ -153,8 +153,8 @@ manager.discard:
   it: "Elimina"
 
 manager.discard_confirm:
-  en: "Discard for good?"
-  it: "Eliminare per sempre?"
+  en: "Really discard?"
+  it: "Eliminare davvero?"
 
 manager.recovery_offer:
   en: "Recover unsaved work?"
@@ -167,3 +167,11 @@ manager.recovery_offer_detail:
 manager.keep_saved:
   en: "Keep the saved version"
   it: "Tieni la versione salvata"
+
+manager.crashed:
+  en: "Frametane did not close normally last time."
+  it: "L'ultima volta Frametane non si è chiuso normalmente."
+
+manager.crashed_log:
+  en: "Show what was logged"
+  it: "Mostra cosa è stato registrato"

@@ -565,3 +565,39 @@ fn saving_over_a_project_keeps_its_acl_and_not_the_one_of_the_folder() {
     assert_eq!(xattr::get(&private, ACL).unwrap(), None);
     assert_eq!(std::fs::metadata(&private).unwrap().mode(), mode);
 }
+
+#[test]
+fn a_file_cut_short_or_zeroed_never_opens_as_a_smaller_project() {
+    let dir = TempDir::new("vv-core-persistence-cut");
+    let path = dir.join("p.vvproj");
+    save_project(&Project::default(), &path).unwrap();
+    let whole = std::fs::read(&path).unwrap();
+    for length in [0, 1, whole.len() / 2, whole.len() - 1] {
+        std::fs::write(&path, &whole[..length]).unwrap();
+        assert!(load_project(&path).is_err(), "{length} bytes");
+        std::fs::write(&path, vec![0; length]).unwrap();
+        assert!(load_project(&path).is_err(), "{length} zeros");
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_file_held_for_a_moment_is_still_replaced() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = TempDir::new("vv-core-persistence-held");
+    let path = dir.join("p.vvproj");
+    std::fs::write(&path, b"old").unwrap();
+    let held = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&path)
+        .unwrap();
+    let release = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        drop(held);
+    });
+    write_atomic(&path, b"new").unwrap();
+    release.join().unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), b"new");
+    assert_eq!(dir.read_dir().unwrap().count(), 1);
+}

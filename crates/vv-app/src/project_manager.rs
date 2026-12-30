@@ -149,6 +149,15 @@ pub(crate) fn recovery_dir() -> Option<PathBuf> {
     Some(vv_core::dirs::app_data()?.join("recovery"))
 }
 
+/// The earlier states of every project.
+pub(crate) fn versions() -> Option<vv_session::versions::Versions> {
+    if cfg!(test) {
+        return None;
+    }
+    let root = vv_core::dirs::app_data()?.join("versions");
+    Some(vv_session::versions::Versions::new(root))
+}
+
 /// Unsaved work of the project at `path`, if a crash left any.
 pub(crate) fn recovery_of(path: &Path) -> Option<Recovered> {
     if cfg!(test) {
@@ -189,7 +198,7 @@ fn name_error(name: &str) -> Option<String> {
 }
 
 /// "5 minutes ago" for what is recent, else the date.
-fn when(time: SystemTime, now: SystemTime) -> String {
+pub(crate) fn when(time: SystemTime, now: SystemTime) -> String {
     let secs = now.duration_since(time).unwrap_or(Duration::ZERO).as_secs();
     match secs {
         0..60 => t!("manager.just_now").into_owned(),
@@ -202,7 +211,7 @@ fn when(time: SystemTime, now: SystemTime) -> String {
 }
 
 /// Year-month-day, in UTC.
-fn date(time: SystemTime) -> String {
+pub(crate) fn date(time: SystemTime) -> String {
     let days = time
         .duration_since(SystemTime::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() / 86400) as i64;
@@ -224,7 +233,7 @@ fn date(time: SystemTime) -> String {
     format!("{year}-{month:02}-{day:02}")
 }
 
-fn show_in_folder(path: &Path) {
+pub(crate) fn show_in_folder(path: &Path) {
     #[cfg(windows)]
     let command = {
         use std::os::windows::process::CommandExt;
@@ -256,6 +265,7 @@ enum Act {
     Open(PathBuf),
     OpenDialog,
     Rename(PathBuf),
+    Versions(PathBuf),
     Remove(PathBuf),
     Create,
     PickFolder,
@@ -308,6 +318,15 @@ impl VenturiApp {
                     ui.add_space(8.0);
                     ui.colored_label(theme::ERROR, error);
                 }
+                if let Some(log) = &self.crashed {
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        ui.weak(t!("manager.crashed"));
+                        if ui.link(t!("manager.crashed_log")).clicked() {
+                            show_in_folder(&crate::crash_log::newest().unwrap_or(log.clone()));
+                        }
+                    });
+                }
                 manager.recovery_list(ui, &mut act);
                 ui.add_space(16.0);
                 manager.grid(ui, &mut act);
@@ -322,6 +341,7 @@ impl VenturiApp {
 
         self.show_settings_dialog(ui.ctx());
         self.show_about_dialog(ui.ctx());
+        self.show_versions_window(ui.ctx());
         self.show_export_progress(ui);
         self.show_import_warnings(ui);
         self.show_otio_import_progress(ui);
@@ -372,6 +392,7 @@ impl VenturiApp {
                     });
                 }
             }
+            Act::Versions(path) => self.open_versions(Some(path)),
             Act::Remove(path) => {
                 self.settings.recent_projects.retain(|p| *p != path);
                 self.persist_settings();
@@ -398,7 +419,7 @@ impl VenturiApp {
             Act::CommitRename => self.commit_rename(),
             Act::Recover(copy) => self.recover_project(&copy),
             Act::Discard(copy) => {
-                recovery::discard(&copy.file);
+                self.give_up_copy(&copy);
                 if let Some(manager) = &mut self.project_manager {
                     manager.recovered.retain(|c| *c != copy);
                 }
@@ -455,6 +476,9 @@ impl VenturiApp {
         match vv_session::rename_project(&rename.path, name) {
             Ok(new) => {
                 let old = rename.path.clone();
+                if let Some(versions) = &self.session.versions {
+                    versions.follow(&old, &new);
+                }
                 manager.rename = None;
                 project_posters::forget(&old);
                 for path in &mut self.settings.recent_projects {
@@ -500,6 +524,16 @@ impl VenturiApp {
         }
     }
 
+    fn give_up_copy(&self, copy: &Recovered) {
+        if let Some(versions) = &self.session.versions
+            && let Ok(bytes) = std::fs::read(&copy.file)
+        {
+            let kind = vv_session::versions::Kind::Unsaved;
+            versions.keep(copy.project.as_deref(), bytes, kind);
+        }
+        recovery::discard(&copy.file);
+    }
+
     pub(crate) fn show_recovery_offer(&mut self, ui: &mut egui::Ui) {
         let Some(copy) = self.recovery_offer.clone() else {
             return;
@@ -525,7 +559,7 @@ impl VenturiApp {
         });
         match recover {
             Some(true) => self.recover_project(&copy),
-            Some(false) => recovery::discard(&copy.file),
+            Some(false) => self.give_up_copy(&copy),
             None => return,
         }
         self.recovery_offer = None;
@@ -625,7 +659,11 @@ impl ProjectManager {
                 ui.label(RichText::new(t!("manager.recovered_hint")).weak());
                 for copy in &self.recovered {
                     ui.horizontal(|ui| {
-                        ui.label(&copy.name);
+                        if copy.name.is_empty() {
+                            ui.label(t!("project.untitled"));
+                        } else {
+                            ui.label(&copy.name);
+                        }
                         if let Some(at) = copy.saved_at {
                             ui.weak(when(at, SystemTime::now()));
                         }
@@ -724,6 +762,10 @@ impl ProjectManager {
                 show_in_folder(&entry.path);
                 ui.close();
             }
+            if icons::menu_item(ui, true, Some(Icon::Recover), t!("versions.menu")).clicked() {
+                *act = Some(Act::Versions(entry.path.clone()));
+                ui.close();
+            }
             ui.separator();
             if icons::button(ui, Icon::Remove, t!("manager.remove"))
                 .on_hover_text(t!("manager.remove_hint"))
@@ -739,8 +781,12 @@ impl ProjectManager {
         response
             .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, !missing, label));
         let response = response.on_hover_text(entry.path.display().to_string());
-        if response.clicked() && !missing {
-            *act = Some(Act::Open(entry.path.clone()));
+        if response.clicked() {
+            *act = Some(if missing {
+                Act::Versions(entry.path.clone())
+            } else {
+                Act::Open(entry.path.clone())
+            });
         }
     }
 

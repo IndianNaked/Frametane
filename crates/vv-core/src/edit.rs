@@ -7,8 +7,8 @@ use std::collections::{BTreeSet, HashMap};
 use crate::{
     AddTrack, Clip, ClipId, ClipSource, Command, CommandLabel, CompositeCommand, EffectStack,
     FrameIdx, History, Keyframed, LiftDelete, LinkClips, LinkGroupId, MarkerId, MediaId, MoveClips,
-    Project, Rational, Rgba, RippleDeleteGap, SetMarker, SlipClip, SplitClip, TimelineId,
-    TitleParams, TrackKind, TrimClip, TrimEdge,
+    Project, Rational, Rgba, RippleDeleteGap, SetMarker, SlipClip, SplitClip, Timeline, TimelineId,
+    TitleParams, Track, TrackKind, TrimClip, TrimEdge,
 };
 
 pub type ClipRef = (usize, ClipId);
@@ -469,9 +469,51 @@ pub fn unlocked_track_from_rank(
     )
 }
 
+/// The audio tracks for `streams` new clips over `range`, from the track
+/// numbered `first_rank` down: the unlocked ones with nothing there, `None`
+/// where a new one is needed. What is linked to the clips the insertion
+/// replaces on `tracks` is replaced with them, so it does not count.
+pub fn audio_destinations(
+    timeline: &Timeline,
+    tracks: TargetTracks,
+    first_rank: usize,
+    streams: usize,
+    range: (FrameIdx, FrameIdx),
+) -> Vec<Option<usize>> {
+    let under = |track: &Track| {
+        let (start, end) = range;
+        track
+            .clips
+            .iter()
+            .filter(|c| c.timeline_start < end && c.timeline_end() > start)
+            .map(|c| c.linked_group)
+            .collect::<Vec<_>>()
+    };
+    let replaced: Vec<LinkGroupId> = [tracks.video, tracks.audio]
+        .into_iter()
+        .flatten()
+        .filter_map(|index| timeline.tracks.get(index))
+        .flat_map(under)
+        .flatten()
+        .collect();
+    let mut free = timeline
+        .tracks_of_kind(TrackKind::Audio)
+        .skip(first_rank)
+        .filter(|(index, track)| {
+            !track.locked
+                && (tracks.audio == Some(*index)
+                    || under(track)
+                        .iter()
+                        .all(|group| group.is_some_and(|g| replaced.contains(&g))))
+        })
+        .map(|(index, _)| index);
+    (0..streams).map(|_| free.next()).collect()
+}
+
 /// Inserts the video clip and one audio clip per stream at `start`, all in
-/// one link group, creating the audio tracks that are missing. Returns the
-/// new clips, or `None` for an unknown media.
+/// one link group. The video overwrites its track, the audio goes where
+/// `audio_destinations` says, creating the tracks that are missing. Returns
+/// the new clips, or `None` for an unknown media.
 pub fn insert_media(
     project: &mut Project,
     history: &mut History,
@@ -504,14 +546,25 @@ pub fn insert_media(
     }
     .unwrap_or(0);
 
-    let mut audio_track_indices = Vec::with_capacity(num_audio_streams);
-    let mut rank = first_rank;
-    for _ in 0..num_audio_streams {
-        let (index, found_rank) =
-            unlocked_track_from_rank(project, history, timeline_id, TrackKind::Audio, rank);
-        audio_track_indices.push(index);
-        rank = found_rank + 1;
+    let len = rate.scale_round(insert.source_out) - rate.scale_round(insert.source_in);
+    let replacing = TargetTracks {
+        video: tracks.video.filter(|_| takes_video),
+        ..tracks
+    };
+    let range = (start, start + len);
+    let destinations = audio_destinations(tl, replacing, first_rank, num_audio_streams, range);
+    if destinations.contains(&None) {
+        // The audio of a video on V3 goes on A3 even without an A2.
+        for _ in tl.tracks_of_kind(TrackKind::Audio).count()..first_rank {
+            add_track(project, history, timeline_id, TrackKind::Audio);
+        }
     }
+    let audio_track_indices: Vec<usize> = destinations
+        .into_iter()
+        .map(|track| {
+            track.unwrap_or_else(|| add_track(project, history, timeline_id, TrackKind::Audio))
+        })
+        .collect();
 
     let audio_clip_ids: Vec<ClipId> = (0..num_audio_streams)
         .map(|_| project.alloc_clip_id())

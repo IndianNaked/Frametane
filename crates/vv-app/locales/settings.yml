@@ -501,8 +501,8 @@ settings.autosave:
   it: "Salvataggio automatico"
 
 settings.autosave_hint:
-  en: "Keeps a separate copy of unsaved work, offered back after a crash. The project file is not touched."
-  it: "Tiene una copia a parte del lavoro non salvato, proposta dopo un arresto imprevisto. Il file del progetto non viene toccato."
+  en: "Keeps a separate copy of unsaved work, offered back after a crash. It is written about 2 seconds after you stop editing, and at least this often while you keep going. The project file is not touched."
+  it: "Tiene una copia a parte del lavoro non salvato, proposta dopo un arresto imprevisto. Viene scritta circa 2 secondi dopo l'ultima modifica, e almeno con questa frequenza mentre continui. Il file del progetto non viene toccato."
 
 settings.autosave_off:
   en: "Off"

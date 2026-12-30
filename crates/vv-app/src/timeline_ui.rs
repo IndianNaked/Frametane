@@ -1901,7 +1901,7 @@ struct DragSegment {
     offset: FrameIdx,
     len: FrameIdx,
     has_video: bool,
-    has_audio: bool,
+    audio_streams: usize,
 }
 
 fn drag_set_segments(
@@ -1916,7 +1916,7 @@ fn drag_set_segments(
                 offset: 0,
                 len: g.default_len(timeline_fps),
                 has_video: true,
-                has_audio: false,
+                audio_streams: 0,
             }];
         }
     };
@@ -1926,11 +1926,16 @@ fn drag_set_segments(
         .filter(|d| project.media_pool.contains_key(d.media_id))
         .map(|d| {
             let len = drag_timeline_len(project, timeline_fps, d);
+            let meta = &project.media_pool[d.media_id].meta;
             let seg = DragSegment {
                 offset,
                 len,
-                has_video: d.takes_video(&project.media_pool[d.media_id].meta),
-                has_audio: d.takes_audio(&project.media_pool[d.media_id].meta),
+                has_video: d.takes_video(meta),
+                audio_streams: if d.takes_audio(meta) {
+                    meta.audio_stream_count()
+                } else {
+                    0
+                },
             };
             offset += len;
             seg
@@ -2429,35 +2434,64 @@ pub fn show_timeline(
                         }
                         _ => of_kind(TrackKind::Video).find(|&t| !track_locked(t)),
                     };
-                    // The audio follows the video only for a media that has some.
-                    let audio_y = |with_video: bool| {
-                        let audio_rank = match target {
+                    let timeline = &project.timelines[timeline_id];
+                    let audio_count = of_kind(TrackKind::Audio).count();
+                    // One per audio stream; the tracks still to be created
+                    // come below the last one.
+                    let audio_rows = |seg: &DragSegment| {
+                        // As in `insert_media`: no audio tracks, no audio.
+                        let streams = if seg.has_video && audio_count == 0 {
+                            0
+                        } else {
+                            seg.audio_streams
+                        };
+                        let pinned = match target {
                             MediaDropTarget::Track(track)
                                 if track_kinds[track] == TrackKind::Audio =>
                             {
-                                rank(track)
+                                Some(track)
                             }
+                            _ => None,
+                        };
+                        let first_rank = match pinned {
+                            Some(track) => rank(track),
                             // Every video track locked: the drop creates the next one.
-                            _ if with_video => video_track
+                            None if seg.has_video => video_track
                                 .and_then(rank)
                                 .or(Some(of_kind(TrackKind::Video).count())),
-                            _ => None,
+                            None => None,
                         }
                         .unwrap_or(0);
-                        of_kind(TrackKind::Audio)
-                            .skip(audio_rank)
-                            .find(|&t| !track_locked(t))
-                            .map(|t| origin.y + row_y[t])
+                        let tracks = vv_core::edit::TargetTracks {
+                            video: video_track.filter(|_| seg.has_video),
+                            audio: pinned,
+                        };
+                        let start = frame + seg.offset;
+                        let mut new_rows = first_rank.max(audio_count)..;
+                        vv_core::edit::audio_destinations(
+                            timeline,
+                            tracks,
+                            first_rank,
+                            streams,
+                            (start, start + seg.len),
+                        )
+                        .into_iter()
+                        .map(|track| match track {
+                            Some(track) => row_y[track],
+                            None => {
+                                let below = new_rows.next().unwrap_or(audio_count) - audio_count;
+                                layout.audio_rows_bottom() + below as f32 * row_height
+                            }
+                        })
+                        .map(|y| (origin.y + y, layout.audio_pane))
+                        .collect::<Vec<_>>()
                     };
-                    let video_y = video_track.map(|t| origin.y + row_y[t]);
                     for seg in drag_set_segments(project, timeline_fps, &drag) {
                         let x = origin.x + (frame + seg.offset) as f32 * px_per_frame;
-                        let rows = [
-                            (seg.has_video, video_y, layout.video_pane),
-                            (seg.has_audio, audio_y(seg.has_video), layout.audio_pane),
-                        ];
-                        for (_, y, pane) in rows.into_iter().filter(|(present, _, _)| *present) {
-                            let Some(y) = y else { continue };
+                        let video_row = video_track
+                            .filter(|_| seg.has_video)
+                            .map(|t| (origin.y + row_y[t], layout.video_pane));
+                        for (y, pane) in video_row.into_iter().chain(audio_rows(&seg)) {
                             let ghost_painter = ghost_painter.with_clip_rect(
                                 ghost_painter.clip_rect().intersect(pane_rect(pane)),
                             );

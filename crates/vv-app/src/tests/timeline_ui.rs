@@ -1088,9 +1088,9 @@ fn drag_set_segments_are_queued_one_after_the_other() {
     assert_eq!(
         segments
             .iter()
-            .map(|s| (s.offset, s.len, s.has_audio))
+            .map(|s| (s.offset, s.len, s.audio_streams))
             .collect::<Vec<_>>(),
-        vec![(0, 30, false), (30, 50, true)]
+        vec![(0, 30, 0), (30, 50, 1)]
     );
 }
 

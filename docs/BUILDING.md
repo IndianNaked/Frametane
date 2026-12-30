@@ -123,6 +123,10 @@ powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1
 `-Profile fast-release` builds it quicker, for local tests. The package is not
 signed, so SmartScreen may warn about it on other machines.
 
+The `.pdb` left beside the package holds the symbols of that very build: keep it
+to read the `frametane.exe+0x…` addresses and the `.dmp` files of its crash reports
+(`%LOCALAPPDATA%\frametane\logs`).
+
 `parakeet-webgpu` has no Windows setup yet.
 
 ## Run

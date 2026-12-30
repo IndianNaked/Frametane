@@ -1,0 +1,57 @@
+_version: 2
+
+versions.menu:
+  en: "Earlier versions..."
+  it: "Versioni precedenti..."
+
+versions.hint:
+  en: "Go back to how the project was before"
+  it: "Torna a com'era il progetto prima"
+
+versions.title:
+  en: "Earlier versions of %{name}"
+  it: "Versioni precedenti di %{name}"
+
+versions.explain:
+  en: "Opening one does not change the project file until you save. What is open now is kept in this list too."
+  it: "Aprirne una non cambia il file del progetto finché non salvi. Anche ciò che è aperto ora resta in questo elenco."
+
+versions.damaged_file:
+  en: "The project file is missing or cannot be read. Nothing is lost up to the newest version below."
+  it: "Il file del progetto manca o non si può leggere. Nulla è perso fino alla versione più recente qui sotto."
+
+versions.none:
+  en: "None yet. One is kept every time the project is opened or saved."
+  it: "Ancora nessuna. Ne viene tenuta una ogni volta che il progetto viene aperto o salvato."
+
+versions.open:
+  en: "Open"
+  it: "Apri"
+
+versions.show_folder:
+  en: "Show the files"
+  it: "Mostra i file"
+
+versions.saved:
+  en: "Saved"
+  it: "Salvata"
+
+versions.opened:
+  en: "As it was opened"
+  it: "Come è stata aperta"
+
+versions.replaced:
+  en: "Before it was replaced"
+  it: "Prima di essere sostituita"
+
+versions.unsaved:
+  en: "Changes not saved"
+  it: "Modifiche non salvate"
+
+versions.damaged:
+  en: "Damaged"
+  it: "Danneggiata"
+
+versions.failed:
+  en: "An earlier version of the project could not be kept: %{error}"
+  it: "Non è stato possibile tenere una versione precedente del progetto: %{error}"

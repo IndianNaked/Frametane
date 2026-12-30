@@ -291,6 +291,8 @@ pub fn show(
     }
     if let Some(d) = drag.as_mut()
         && resp.dragged()
+        // A click to select what is behind must not nudge the clip.
+        && ui.input(|i| i.pointer.is_decidedly_dragging())
         && let Some(pos) = resp.interact_pointer_pos()
     {
         let shift = ui.input(|i| i.modifiers.shift);

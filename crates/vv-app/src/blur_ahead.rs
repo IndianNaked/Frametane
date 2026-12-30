@@ -604,7 +604,11 @@ impl<'a> Worker<'a> {
             Err(BlurError::Cancelled) => false,
             Err(BlurError::Failed(error)) => {
                 eprintln!("motion blur: {error}");
-                *shared.error.lock().unwrap() = Some(error);
+                let mut shown = shared.error.lock().unwrap();
+                // Not one of a project already replaced.
+                if shared.updates.load(Ordering::Relaxed) == 0 {
+                    *shown = Some(error);
+                }
                 true
             }
         }

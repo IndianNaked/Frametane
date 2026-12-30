@@ -216,8 +216,9 @@ pub struct InsertClipArgs {
     #[serde(default)]
     pub if_revision: Option<String>,
     pub media_id: String,
-    /// Timeline frame where the clip starts. What is already there is
-    /// overwritten (shortened, split or removed).
+    /// Timeline frame where the clip starts. What is already there on
+    /// `video_track` and `audio_track` is overwritten (shortened, split or
+    /// removed), with what is linked to it.
     pub at: i64,
     /// First media frame used (media frames, not timeline frames). Default 0.
     #[serde(default)]
@@ -231,8 +232,9 @@ pub struct InsertClipArgs {
     #[serde(default)]
     pub video_track: Option<String>,
     /// Audio track for the first audio stream ("A1", ...). Default: the one
-    /// numbered like the video track (V2 → A2). The other streams go on the
-    /// following unlocked audio tracks, created as needed.
+    /// numbered like the video track (V2 → A2) or the next free one. The
+    /// other streams go on the following unlocked audio tracks with nothing
+    /// there, created as needed.
     #[serde(default)]
     pub audio_track: Option<String>,
     /// Put the media's video on the timeline. Default true.

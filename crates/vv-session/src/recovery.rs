@@ -11,6 +11,10 @@ use vv_core::{PersistenceError, Project};
 
 use crate::session::{ChangeMark, Session};
 
+/// The changes are copied once no other follows for this long, without waiting
+/// for the interval.
+const SETTLED: Duration = Duration::from_secs(2);
+
 /// Work left by a session that did not end well.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Recovered {
@@ -37,12 +41,27 @@ enum Task {
 pub struct AutoSave {
     dir: PathBuf,
     interval: Option<Duration>,
-    /// Since when there is something to write.
-    waiting_since: Option<Instant>,
+    waiting: Option<Waiting>,
+    /// Since when the project's own file is behind.
+    unsaved_since: Option<Instant>,
     /// What the copy holds.
     written: Option<ChangeMark>,
     writer: Option<Writer>,
     error: Arc<Mutex<Option<String>>>,
+}
+
+/// There is something to write.
+struct Waiting {
+    since: Instant,
+    mark: ChangeMark,
+    settling_since: Instant,
+}
+
+impl Waiting {
+    fn left(&self, interval: Duration) -> Duration {
+        let settled = SETTLED.saturating_sub(self.settling_since.elapsed());
+        settled.min(interval.saturating_sub(self.since.elapsed()))
+    }
 }
 
 struct Writer {
@@ -64,7 +83,8 @@ impl AutoSave {
         Self {
             dir,
             interval,
-            waiting_since: None,
+            waiting: None,
+            unsaved_since: None,
             written: None,
             writer: None,
             error: Arc::default(),
@@ -86,8 +106,28 @@ impl AutoSave {
         }
     }
 
-    /// Whether there are changes the interval has passed for.
-    pub fn is_due(&mut self, session: &Session) -> bool {
+    /// Whether the project's own file has been behind for the interval.
+    /// Then it counts from now.
+    pub fn is_project_due(&mut self, session: &Session) -> bool {
+        if !session.has_unsaved_changes() {
+            self.unsaved_since = None;
+            return false;
+        }
+        let since = self.unsaved_since.get_or_insert_with(Instant::now);
+        let due = self.interval.is_some_and(|i| since.elapsed() >= i);
+        if due {
+            *since = Instant::now();
+        }
+        due
+    }
+
+    /// Time until `is_project_due`, if there are changes.
+    pub fn project_due_in(&self) -> Option<Duration> {
+        let since = self.unsaved_since?;
+        Some(self.interval?.saturating_sub(since.elapsed()))
+    }
+
+    fn is_due(&mut self, session: &Session) -> bool {
         if !session.has_unsaved_changes() {
             self.clear();
             return false;
@@ -95,30 +135,39 @@ impl AutoSave {
         let Some(interval) = self.interval else {
             return false;
         };
-        if self.written == Some(session.change_mark()) {
-            self.waiting_since = None;
+        let mark = session.change_mark();
+        if self.written == Some(mark) {
+            self.waiting = None;
             return false;
         }
-        let since = *self.waiting_since.get_or_insert_with(Instant::now);
-        since.elapsed() >= interval
+        let now = Instant::now();
+        let waiting = self.waiting.get_or_insert(Waiting {
+            since: now,
+            mark,
+            settling_since: now,
+        });
+        if waiting.mark != mark {
+            waiting.mark = mark;
+            waiting.settling_since = now;
+        }
+        waiting.left(interval).is_zero()
     }
 
     /// Time until the next copy, if one is due.
     pub fn next_in(&self) -> Option<Duration> {
-        let since = self.waiting_since?;
-        Some(self.interval?.saturating_sub(since.elapsed()))
+        Some(self.waiting.as_ref()?.left(self.interval?))
     }
 
     /// Goes on with the copy the session was just recovered from: until the
     /// work is saved, it is the only one there is.
     pub fn adopt(&mut self, session: &Session, copy: &Recovered) {
-        self.waiting_since = None;
+        self.waiting = None;
         self.written = Some(session.change_mark());
         self.send(Task::Adopt(copy.file.clone()));
     }
 
     fn write(&mut self, session: &Session, name: &str) {
-        self.waiting_since = None;
+        self.waiting = None;
         self.written = Some(session.change_mark());
         let label = Label {
             project: session.path().map(Path::to_path_buf),
@@ -129,7 +178,7 @@ impl AutoSave {
 
     /// The work is saved, or given up: nothing is left to recover.
     pub fn clear(&mut self) {
-        self.waiting_since = None;
+        self.waiting = None;
         if self.written.take().is_some() {
             self.send(Task::Clear);
         }
@@ -138,6 +187,14 @@ impl AutoSave {
     /// The editor is closing, and the user chose what to do with the work.
     pub fn end(mut self) {
         self.clear();
+    }
+
+    /// The editor is closing without the user having been asked, as when the
+    /// system shuts down: the copy stays, up to the last change.
+    pub fn interrupted(mut self, session: &Session, name: &str) {
+        if self.interval.is_some() && self.written != Some(session.change_mark()) {
+            self.write(session, name);
+        }
     }
 
     /// Why the last copy failed; once.
@@ -231,7 +288,7 @@ impl Slot {
     fn write(&self, project: &Project, label: &Label) -> Result<(), PersistenceError> {
         vv_core::save_project(project, &self.file)?;
         let label = serde_json::to_vec(label).map_err(std::io::Error::from)?;
-        std::fs::write(self.file.with_extension("json"), label)?;
+        vv_core::write_atomic(&self.file.with_extension("json"), &label)?;
         Ok(())
     }
 
@@ -257,16 +314,22 @@ pub fn recoverable(dir: &Path) -> Vec<Recovered> {
         .map(|entry| entry.path())
         .filter(|path| path.extension().is_some_and(|e| e == "vvproj"))
         .filter(|path| !in_use(path))
-        .filter_map(|file| {
-            let label = std::fs::read(file.with_extension("json")).ok()?;
-            let label: Label = serde_json::from_slice(&label).ok()?;
+        .map(|file| {
+            // The work is worth more than knowing whose it was.
+            let label = std::fs::read(file.with_extension("json"))
+                .ok()
+                .and_then(|label| serde_json::from_slice(&label).ok())
+                .unwrap_or_else(|| Label {
+                    project: None,
+                    name: String::new(),
+                });
             let saved_at = file.metadata().and_then(|m| m.modified()).ok();
-            Some(Recovered {
+            Recovered {
                 file,
                 project: label.project,
                 name: label.name,
                 saved_at,
-            })
+            }
         })
         .collect();
     found.sort_by_key(|r| std::cmp::Reverse(r.saved_at));

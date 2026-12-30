@@ -471,17 +471,31 @@ impl Settings {
         Some(vv_core::dirs::app_config()?.join("settings.json"))
     }
 
-    /// Missing or unreadable file = default settings; actions absent from
+    /// The file, or the copy of the last one that could be read if it is
+    /// damaged. Without either, default settings; actions absent from
     /// the file keep unclaimed default shortcuts.
     pub fn load(path: &Path) -> Self {
-        let Ok(text) = std::fs::read_to_string(path) else {
+        let Ok(bytes) = std::fs::read(path) else {
             return Self::default();
         };
-        let file: SettingsFile = match serde_json::from_str(&text) {
-            Ok(file) => file,
+        let backup = path.with_extension("backup.json");
+        let file: SettingsFile = match serde_json::from_slice(&bytes) {
+            Ok(file) => {
+                if std::fs::read(&backup).map_or(true, |old| old != bytes) {
+                    let _ = vv_core::write_atomic(&backup, &bytes);
+                }
+                file
+            }
             Err(e) => {
                 eprintln!("invalid settings in {}: {e}", path.display());
-                return Self::default();
+                let _ = std::fs::copy(path, path.with_extension("damaged.json"));
+                let Some(file) = std::fs::read(&backup)
+                    .ok()
+                    .and_then(|text| serde_json::from_slice(&text).ok())
+                else {
+                    return Self::default();
+                };
+                file
             }
         };
         let mut settings = Self::default();
@@ -661,7 +675,11 @@ impl Settings {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
-        std::fs::write(path, text).map_err(|e| e.to_string())
+        // Called often, mostly with nothing new: that would be a disk sync.
+        if std::fs::read(path).is_ok_and(|old| old == text.as_bytes()) {
+            return Ok(());
+        }
+        vv_core::write_atomic(path, text.as_bytes()).map_err(|e| e.to_string())
     }
 }
 

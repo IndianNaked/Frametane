@@ -275,3 +275,11 @@ about.license:
 about.transcription_model:
   en: "Transcription model: license"
   it: "Modello di trascrizione: licenza"
+
+menu.crash_logs:
+  en: "Show crash logs"
+  it: "Mostra i registri degli errori"
+
+menu.crash_logs_hint:
+  en: "Reports of errors and crashes. They stay on this computer."
+  it: "Rapporti su errori e arresti imprevisti. Restano su questo computer."

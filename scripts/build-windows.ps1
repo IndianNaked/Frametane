@@ -38,6 +38,8 @@ New-Item -ItemType Directory -Force $Dist | Out-Null
 $Exe = Join-Path $Dist 'frametane.exe'
 Copy-Item (Join-Path $Root "target\$Profile\vv-app.exe") $Exe
 Assert-NoLocalPaths $Exe
+# To read the crash reports of this build with; not part of the package.
+Copy-Item (Join-Path $Root "target\$Profile\vv_app.pdb") (Join-Path $Out "$Name-$((Get-FileHash $Exe).Hash.Substring(0, 12).ToLower()).pdb")
 Copy-Item (Join-Path $env:FFMPEG_DIR 'bin\*.dll') $Dist
 Copy-Item (Join-Path $Root 'LICENSE') (Join-Path $Dist 'LICENSE.txt')
 Copy-Item (Join-Path $env:FFMPEG_DIR 'LICENSE') (Join-Path $Dist 'LICENSE-FFmpeg.txt')

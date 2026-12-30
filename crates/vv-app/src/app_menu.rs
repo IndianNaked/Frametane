@@ -343,6 +343,14 @@ impl VenturiApp {
                             self.save_project_as();
                             ui.close();
                         }
+                        if icons::button(ui, Icon::Recover, t!("versions.menu"))
+                            .on_hover_text(t!("versions.hint"))
+                            .clicked()
+                        {
+                            let project = self.session.path().map(Into::into);
+                            self.open_versions(project);
+                            ui.close();
+                        }
                         ui.separator();
                         if icons::menu_item(
                             ui,
@@ -774,6 +782,15 @@ impl VenturiApp {
                         ui.separator();
                         if icons::menu_item(ui, true, None, t!("menu.discord")).clicked() {
                             ui.ctx().open_url(egui::OpenUrl::new_tab(DISCORD_INVITE));
+                            ui.close();
+                        }
+                        if icons::menu_item(ui, true, None, t!("menu.crash_logs"))
+                            .on_hover_text(t!("menu.crash_logs_hint"))
+                            .clicked()
+                        {
+                            if let Some(log) = crate::crash_log::newest() {
+                                crate::project_manager::show_in_folder(&log);
+                            }
                             ui.close();
                         }
                         ui.separator();

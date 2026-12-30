@@ -9,6 +9,7 @@ use std::collections::HashMap;
 
 use crate::jobs::{Jobs, Waker};
 use crate::project_lock::ProjectLock;
+use crate::versions::{Kind, Stamp, Versions};
 
 /// An open document: the project, its history and where it is saved.
 /// `project` and `history` are public so callers can borrow them apart;
@@ -31,6 +32,10 @@ pub struct Session {
     revisions: std::sync::Mutex<HashMap<TimelineId, (ChangeMark, String)>>,
     pub(crate) waker: Waker,
     pub(crate) jobs: Jobs,
+    /// Where earlier states of the project are kept.
+    pub versions: Option<Versions>,
+    /// The file at `path` as this session last read or wrote it.
+    stamp: Option<Stamp>,
 }
 
 /// Where the project stands: equal marks mean nothing changed in between.
@@ -48,6 +53,36 @@ pub struct PendingSave {
     mark: ChangeMark,
     /// Where the project was saved when this began.
     previous: Option<PathBuf>,
+    versions: Option<Versions>,
+    stamp: Option<Stamp>,
+}
+
+impl PendingSave {
+    pub fn write(&mut self, project: &Project) -> Result<(), PersistenceError> {
+        self.stamp = write_project(project, &self.path, self.versions.as_ref(), self.stamp)?;
+        Ok(())
+    }
+}
+
+/// Keeps what is at `path` if this session did not put it there, then
+/// replaces it, and keeps the new content too.
+fn write_project(
+    project: &Project,
+    path: &Path,
+    versions: Option<&Versions>,
+    stamp: Option<Stamp>,
+) -> Result<Option<Stamp>, PersistenceError> {
+    if let Some(versions) = versions
+        && Stamp::of(path) != stamp
+        && let Ok(bytes) = std::fs::read(path)
+    {
+        versions.keep(Some(path), bytes, Kind::Replaced);
+    }
+    let text = vv_core::save_project_text(project, path)?;
+    if let Some(versions) = versions {
+        versions.keep(Some(path), text.into_bytes(), Kind::Saved);
+    }
+    Ok(Stamp::of(path))
 }
 
 impl Session {
@@ -79,9 +114,23 @@ impl Session {
         if self.has_unsaved_changes() || self.project.view == self.saved_view {
             return Ok(());
         }
-        match self.path.clone() {
-            Some(path) => self.save_to(&path),
-            None => Ok(()),
+        let Some(path) = self.path.clone() else {
+            return Ok(());
+        };
+        // Not a version of its own, unless there is something to preserve.
+        let versions = self
+            .versions
+            .clone()
+            .filter(|_| Stamp::of(&path) != self.stamp);
+        self.save_with(&path, versions.as_ref())
+    }
+
+    /// The changes are being given up: they stay among the versions.
+    pub fn keep_unsaved(&self) {
+        if let Some(versions) = &self.versions
+            && self.has_unsaved_changes()
+        {
+            versions.keep_project(self.path(), self.project.clone());
         }
     }
 
@@ -135,6 +184,8 @@ impl Session {
             lock: self.lock_project(path)?,
             mark: self.change_mark(),
             previous: self.path.clone(),
+            versions: self.versions.clone(),
+            stamp: self.stamp.filter(|_| self.path.as_deref() == Some(path)),
         })
     }
 
@@ -146,6 +197,8 @@ impl Session {
             lock,
             mark,
             previous,
+            stamp,
+            ..
         } = save;
         if mark.epoch != self.epoch {
             return;
@@ -154,10 +207,12 @@ impl Session {
             // Another path to the same file: it now holds the older copy.
             if lock.is_same(&self.lock) {
                 self.saved_generation = mark.generation;
+                self.stamp = stamp;
             }
             return;
         }
         self.path = Some(path);
+        self.stamp = stamp;
         self.lock = lock;
         if mark == self.change_mark() {
             self.mark_saved();
@@ -167,8 +222,17 @@ impl Session {
     }
 
     pub fn save_to(&mut self, path: &Path) -> Result<(), PersistenceError> {
+        self.save_with(path, self.versions.clone().as_ref())
+    }
+
+    fn save_with(
+        &mut self,
+        path: &Path,
+        versions: Option<&Versions>,
+    ) -> Result<(), PersistenceError> {
         let lock = self.lock_project(path)?;
-        vv_core::save_project(&self.project, path)?;
+        let stamp = self.stamp.filter(|_| self.path.as_deref() == Some(path));
+        self.stamp = write_project(&self.project, path, versions, stamp)?;
         self.path = Some(path.to_path_buf());
         self.lock = lock;
         self.mark_saved();
@@ -219,6 +283,14 @@ impl Session {
             Some((path, lock)) => (Some(path), lock),
             None => Default::default(),
         };
+        self.stamp = None;
+        if let (Some(versions), Some(path)) = (&self.versions, &self.path) {
+            let stamp = Stamp::of(path);
+            if let Ok(bytes) = std::fs::read(path) {
+                versions.keep(Some(path), bytes, Kind::Opened);
+                self.stamp = stamp;
+            }
+        }
         self.epoch += 1;
         self.mark_saved();
     }

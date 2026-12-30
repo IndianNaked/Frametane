@@ -82,7 +82,10 @@ fn export_error_message(e: &export::ExportError) -> String {
         export::ExportError::TimelineNotFound => t!("export.error_timeline_not_found").into_owned(),
         export::ExportError::MediaNotFound => t!("export.error_media_not_found").into_owned(),
         export::ExportError::Cancelled => t!("export.cancelled").into_owned(),
-        export::ExportError::Failed(e) => e.clone(),
+        export::ExportError::Failed(e) => {
+            crate::crash_log::note("export", e);
+            e.clone()
+        }
     }
 }
 
@@ -655,7 +658,10 @@ impl VenturiApp {
                     self.run_project_switch(switch);
                 }
             }
-            UnsavedChoice::Discard => self.run_project_switch(switch),
+            UnsavedChoice::Discard => {
+                self.session.keep_unsaved();
+                self.run_project_switch(switch);
+            }
             UnsavedChoice::Cancel => {}
         }
     }
@@ -789,8 +795,12 @@ impl VenturiApp {
                 self.reset_for_replaced_project();
             }
             Err(e) => {
-                self.project_error =
-                    Some(t!("project.open_failed", error = persistence_error_text(&e)).into_owned())
+                self.project_error = Some(
+                    t!("project.open_failed", error = persistence_error_text(&e)).into_owned(),
+                );
+                if !matches!(e, vv_core::PersistenceError::AlreadyOpen) {
+                    self.offer_versions_instead(path);
+                }
             }
         }
     }
