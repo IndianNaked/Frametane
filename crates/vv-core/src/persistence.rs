@@ -78,7 +78,7 @@ pub fn write_atomic(path: &Path, contents: &[u8]) -> std::io::Result<()> {
 
 /// Antivirus and cloud sync hold a file for a moment after it changes, and
 /// Windows then refuses to replace it.
-fn patiently<T>(mut attempt: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+pub fn patiently<T>(mut attempt: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
     const SHARING_VIOLATION: i32 = 32;
     for _ in 0..8 {
         match attempt() {

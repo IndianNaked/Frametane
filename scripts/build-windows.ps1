@@ -4,7 +4,8 @@
 #
 # Usage: powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1
 #        [-Profile fast-release]   quicker build without LTO, for local tests
-param([string]$Profile = 'release')
+#        [-Out <folder>]           instead of target\windows, e.g. while a build runs there
+param([string]$Profile = 'release', [string]$Out)
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 
@@ -30,7 +31,7 @@ try {
 
 $Version = [regex]::Match((Get-Content (Join-Path $Root 'Cargo.toml') -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
 $Name = "Frametane-$Version-windows-x64"
-$Out = Join-Path $Root 'target\windows'
+if (-not $Out) { $Out = Join-Path $Root 'target\windows' }
 $Dist = Join-Path $Out $Name
 if (Test-Path $Dist) { Remove-Item -Recurse -Force $Dist }
 New-Item -ItemType Directory -Force $Dist | Out-Null

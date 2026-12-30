@@ -286,7 +286,16 @@ impl Decoder {
 
     /// Like `open`, for a still image: decodes the single frame immediately.
     pub fn open_image(path: &Path) -> Result<Self, crate::MediaError> {
+        Self::open_image_within(path, None)
+    }
+
+    /// `open_image` with the `set_max_size` its frame is decoded at.
+    pub fn open_image_within(
+        path: &Path,
+        max: Option<(u32, u32)>,
+    ) -> Result<Self, crate::MediaError> {
         let mut decoder = Self::open(path)?;
+        decoder.max_size = max;
         // The same fps as `probe_image`, not the demuxer's (fictitious) one, or
         // the seek seconds would not match the media frames.
         decoder.fps = crate::probe::IMAGE_FPS;
@@ -789,7 +798,7 @@ impl Decoder {
 
     /// Frames larger than `max` come out scaled down to fit it, with their
     /// aspect: a reduced preview uploads and caches less. Not for an image,
-    /// decoded at `open_image`. What no texture can hold is always reduced.
+    /// see `open_image_within`. What no texture can hold is always reduced.
     pub fn set_max_size(&mut self, max: Option<(u32, u32)>) {
         self.max_size = max;
     }

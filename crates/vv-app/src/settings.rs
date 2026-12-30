@@ -121,6 +121,8 @@ pub struct Settings {
     pub autosave_secs: Option<u32>,
     /// At the same interval, also save the project itself.
     pub autosave_project: bool,
+    /// Ask GitHub for a newer build at startup.
+    pub check_updates: bool,
     pub panels: PanelLayout,
     /// Saved by the user, in the order they were first saved.
     pub compressor_presets: Vec<Preset<vv_core::MultibandCompressor>>,
@@ -218,6 +220,7 @@ impl Default for Settings {
             projects_dir: None,
             autosave_secs: Some(30),
             autosave_project: false,
+            check_updates: true,
             panels: PanelLayout::default(),
             compressor_presets: Vec::new(),
             eq_presets: Vec::new(),
@@ -317,6 +320,8 @@ struct SettingsFile {
     autosave_secs: Option<u32>,
     #[serde(default)]
     autosave_project: bool,
+    #[serde(default)]
+    check_updates: Option<bool>,
     #[serde(default)]
     panels: PanelLayoutFile,
     /// One by one: a preset that no longer reads is dropped alone, not
@@ -547,6 +552,7 @@ impl Settings {
             settings.autosave_secs = (secs > 0).then_some(secs);
         }
         settings.autosave_project = file.autosave_project;
+        settings.check_updates = file.check_updates.unwrap_or(true);
         settings.input_device = file.input_device;
         settings.recording_format = file
             .recording_format
@@ -640,6 +646,7 @@ impl Settings {
             projects_dir: self.projects_dir.clone(),
             autosave_secs: Some(self.autosave_secs.unwrap_or(0)),
             autosave_project: self.autosave_project,
+            check_updates: Some(self.check_updates),
             panels: PanelLayoutFile {
                 media_pool_open: Some(self.panels.media_pool_open),
                 effects_open: Some(self.panels.effects_open),

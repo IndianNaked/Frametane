@@ -1,0 +1,69 @@
+_version: 2
+
+update.title:
+  en: "Update"
+  it: "Aggiornamento"
+
+update.available:
+  en: "Build %{build} is available"
+  it: "È disponibile la build %{build}"
+
+update.menu:
+  en: "Check for updates..."
+  it: "Cerca aggiornamenti..."
+
+update.checking:
+  en: "Looking for a newer build..."
+  it: "Ricerca di una build più recente..."
+
+update.none:
+  en: "Build %{build} is the latest."
+  it: "La build %{build} è la più recente."
+
+update.install:
+  en: "Update"
+  it: "Aggiorna"
+
+update.later:
+  en: "Later"
+  it: "Più tardi"
+
+update.downloading:
+  en: "Downloading. You can keep editing."
+  it: "Download in corso. Puoi continuare a lavorare."
+
+update.ready:
+  en: "Ready to install. Frametane closes, asking about unsaved changes, and opens this project again. The current build stays in the \"previous-build\" folder."
+  it: "Pronto per l'installazione. Frametane si chiude, chiedendo delle modifiche non salvate, e riapre questo progetto. La build attuale resta nella cartella \"previous-build\"."
+
+update.restart:
+  en: "Restart and update"
+  it: "Riavvia e aggiorna"
+
+update.exporting:
+  en: "Wait for the export to finish."
+  it: "Attendi la fine dell'esportazione."
+
+update.retry:
+  en: "Try again"
+  it: "Riprova"
+
+update.failed:
+  en: "The update did not work, and nothing was changed: %{error}"
+  it: "L'aggiornamento non è riuscito e nulla è cambiato: %{error}"
+
+update.by_hand:
+  en: "Download it by hand"
+  it: "Scaricalo a mano"
+
+update.damaged:
+  en: "the download was incomplete or damaged"
+  it: "il download era incompleto o danneggiato"
+
+update.setting:
+  en: "Look for a newer build at startup"
+  it: "Cerca una build più recente all'avvio"
+
+update.setting_hint:
+  en: "Asks GitHub for the latest release. Nothing about you or your projects is sent."
+  it: "Chiede a GitHub l'ultima versione. Non viene inviato nulla su di te o sui tuoi progetti."

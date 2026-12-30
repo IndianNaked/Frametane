@@ -1193,7 +1193,7 @@ fn open_decoder(
     // An image must be opened with `open_image`, or it would hit EOF after the
     // first frame.
     let opened = if is_image {
-        Decoder::open_image(path)
+        Decoder::open_image_within(path, max_size)
     } else {
         let shared = zero_copy
             .filter(|z| z.enabled.load(Ordering::Relaxed))
@@ -1875,7 +1875,7 @@ impl DecodeSizes {
     }
 }
 
-/// The largest size each video of `timeline_id` shows at: fitted into the
+/// The largest size each video or picture of `timeline_id` shows at: fitted into the
 /// timeline, times the largest zoom of its clips (and of adjustments above
 /// them) and `viewer_scale` (at least 1), in steps of √2 so that small
 /// changes keep the cache; above its own size when zoomed in (`DecodeSizes`
@@ -1934,7 +1934,7 @@ fn shown_sizes_within(
             }
             continue;
         }
-        if !item.meta.has_video || item.meta.is_image() {
+        if !item.meta.has_video {
             continue;
         }
         let (sw, sh) = (item.meta.width.max(1), item.meta.height.max(1));
@@ -2224,7 +2224,13 @@ fn fill_segments(
         // counts against the budget of the wanted stretch.
         let max_size = ctx.sizes.max_size(segment.media_id, item);
         let (frame_w, frame_h) = max_size.unwrap_or((item.meta.width, item.meta.height));
-        let estimated_frame_bytes = vv_media::yuv420_frame_bytes(frame_w, frame_h);
+        // The one frame of a picture takes no more memory at other indices.
+        let estimated_frame_bytes = if item.meta.is_image() && ctx.caches.has_any(segment.media_id)
+        {
+            0
+        } else {
+            vv_media::yuv420_frame_bytes(frame_w, frame_h)
+        };
         if ctx.caches.bytes_used() + estimated_frame_bytes > ctx.cache_budget_bytes {
             if debug_enabled() {
                 eprintln!(

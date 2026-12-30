@@ -5264,3 +5264,81 @@ fn bench_upload_4k() {
         times[30], times[57]
     );
 }
+
+/// The same decoded picture stands at every frame of its clip: counted once
+/// per frame, it filled the budget and starved the clips below it.
+#[test]
+fn a_picture_above_does_not_starve_the_clips_below_it() {
+    let (_dir_a, below) = make_test_image("vv-app-render-ahead-test", "below.png");
+    let (_dir_b, above) = make_test_image("vv-app-render-ahead-test", "above.png");
+    let mut project = Project::default();
+    let mut picture = |path| {
+        project.media_pool.insert(MediaItem {
+            path,
+            meta: MediaMeta {
+                duration_frames: vv_core::IMAGE_DURATION_FRAMES,
+                fps: vv_media::IMAGE_FPS,
+                width: 320,
+                height: 240,
+                has_video: true,
+                has_audio: false,
+                sample_rate: 0,
+                channels: 0,
+                audio_streams: 0,
+                file: Default::default(),
+            },
+            content_hash: 0,
+            compound: None,
+            folder: None,
+        })
+    };
+    let media = [picture(below), picture(above)];
+    let track = |id, media| Track {
+        id: vv_core::TrackId::fresh(),
+        kind: TrackKind::Video,
+        clips: vec![media_clip(id, media, 0, 60)],
+        muted: false,
+        solo: false,
+        locked: false,
+        crossings: Vec::new(),
+        mix: Default::default(),
+        armed: Default::default(),
+    };
+    let timeline_id = project
+        .timelines
+        .insert(timeline_with(vec![track(1, media[0]), track(2, media[1])]));
+    let caches = SharedFrameCache::new();
+    let outcome = walk_and_fill(
+        &project,
+        timeline_id,
+        &caches,
+        &mut HashMap::new(),
+        &mut HashMap::new(),
+        0,
+        vv_media::yuv420_frame_bytes(320, 240) * 3,
+        false,
+        None,
+        1,
+        DEFAULT_LOOKAHEAD_SECS,
+        DEFAULT_BEHIND_SECS,
+        &LiveTarget::still(0),
+    );
+    assert!(outcome.caught_up);
+    for media in media {
+        assert!(caches.covers(media, 0, 59));
+    }
+}
+
+#[test]
+fn a_picture_is_decoded_no_larger_than_it_is_shown() {
+    let (_dir, path) = make_test_image("vv-app-render-ahead-test", "large.png");
+    let decoder = open_decoder(
+        &path,
+        true,
+        vv_media::HwPriority::Normal,
+        Some((160, 120)),
+        None,
+    );
+    let (_, frame) = decoder.unwrap().next_frame().unwrap().unwrap();
+    assert_eq!((frame.width, frame.height), (160, 120));
+}

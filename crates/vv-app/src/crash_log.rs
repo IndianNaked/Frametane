@@ -136,8 +136,9 @@ pub(crate) fn newest() -> Option<PathBuf> {
 
 fn about() -> String {
     format!(
-        "Frametane {} on {} {}, process {}",
+        "Frametane {} build {} on {} {}, process {}",
         env!("CARGO_PKG_VERSION"),
+        crate::update::BUILD,
         std::env::consts::OS,
         std::env::consts::ARCH,
         std::process::id()

@@ -127,6 +127,11 @@ The `.pdb` left beside the package holds the symbols of that very build: keep it
 to read the `frametane.exe+0x…` addresses and the `.dmp` files of its crash reports
 (`%LOCALAPPDATA%\frametane\logs`).
 
+Installed builds look for a newer release on GitHub at startup. Before a release,
+raise `BUILD` in `crates/vv-app/src/update.rs` to the N of its tag,
+`windows-<version>-N`: they compare the two, and take the `.zip` only with the hash
+GitHub gives for it.
+
 `parakeet-webgpu` has no Windows setup yet.
 
 ## Run

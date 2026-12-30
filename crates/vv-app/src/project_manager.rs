@@ -342,6 +342,7 @@ impl VenturiApp {
         self.show_settings_dialog(ui.ctx());
         self.show_about_dialog(ui.ctx());
         self.show_versions_window(ui.ctx());
+        self.show_update_notice(ui.ctx());
         self.show_export_progress(ui);
         self.show_import_warnings(ui);
         self.show_otio_import_progress(ui);

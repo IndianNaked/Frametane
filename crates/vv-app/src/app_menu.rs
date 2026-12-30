@@ -4,6 +4,12 @@ use super::*;
 
 const DISCORD_INVITE: &str = "https://discord.gg/3v2xjXFnZv";
 
+fn version_text() -> String {
+    let number = env!("CARGO_PKG_VERSION");
+    let build = crate::update::BUILD;
+    format!("{number}, build {build} ({})", env!("VV_VERSION"))
+}
+
 impl VenturiApp {
     pub(crate) fn handle_shortcuts(&mut self, ui: &mut egui::Ui) {
         // Copy/paste are handled outside `ui.input`: `ctx.copy_text` takes
@@ -784,6 +790,12 @@ impl VenturiApp {
                             ui.ctx().open_url(egui::OpenUrl::new_tab(DISCORD_INVITE));
                             ui.close();
                         }
+                        let updates = crate::update::installed().is_some();
+                        if updates && icons::menu_item(ui, true, None, t!("update.menu")).clicked()
+                        {
+                            self.check_for_update(ui.ctx());
+                            ui.close();
+                        }
                         if icons::menu_item(ui, true, None, t!("menu.crash_logs"))
                             .on_hover_text(t!("menu.crash_logs_hint"))
                             .clicked()
@@ -826,7 +838,7 @@ impl VenturiApp {
                         ui.add(egui::Image::new(texture).fit_to_exact_size(egui::vec2(96.0, 96.0)));
                     }
                     ui.heading(APP_NAME);
-                    ui.label(t!("about.version", version = env!("VV_VERSION")));
+                    ui.label(t!("about.version", version = version_text()));
                     ui.add_space(8.0);
                     ui.hyperlink_to(
                         t!("about.based_on"),

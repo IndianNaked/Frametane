@@ -654,7 +654,9 @@ impl VenturiApp {
             UnsavedChoice::Save => {
                 self.save_project();
                 // Save cancelled or failed: better not to lose anything.
-                if !self.has_unsaved_changes() {
+                if self.has_unsaved_changes() {
+                    self.restart_to_update = false;
+                } else {
                     self.run_project_switch(switch);
                 }
             }
@@ -662,7 +664,7 @@ impl VenturiApp {
                 self.session.keep_unsaved();
                 self.run_project_switch(switch);
             }
-            UnsavedChoice::Cancel => {}
+            UnsavedChoice::Cancel => self.restart_to_update = false,
         }
     }
 

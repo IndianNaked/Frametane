@@ -574,6 +574,13 @@ fn general_section(ui: &mut egui::Ui, settings: &mut Settings) -> bool {
         )
         .on_hover_text(t!("settings.autosave_project_hint"))
         .changed();
+    if crate::update::installed().is_some() {
+        ui.add_space(8.0);
+        changed |= ui
+            .checkbox(&mut settings.check_updates, t!("update.setting"))
+            .on_hover_text(t!("update.setting_hint"))
+            .changed();
+    }
     changed
 }
 

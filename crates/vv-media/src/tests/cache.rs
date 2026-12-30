@@ -505,3 +505,22 @@ fn ordered_cache_neighbours_match_the_probe_order() {
         }
     }
 }
+
+#[test]
+fn a_frame_standing_at_many_indices_takes_its_memory_once() {
+    let (a, b) = two_media_ids();
+    let cache = SharedFrameCache::new();
+    let still = frame_of_size(100);
+    for idx in 0..50 {
+        cache.insert(a, idx, Arc::clone(&still));
+    }
+    cache.insert(b, 0, frame_of_size(10));
+    assert_eq!(cache.bytes_used(), 110);
+
+    cache.insert(a, 0, Arc::clone(&still));
+    cache.insert(a, 1, frame_of_size(5));
+    assert_eq!(cache.bytes_used(), 115);
+
+    cache.remove_media(a);
+    assert_eq!(cache.bytes_used(), 10);
+}

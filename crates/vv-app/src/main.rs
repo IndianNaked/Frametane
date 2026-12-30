@@ -65,6 +65,8 @@ mod timeline_format_ui;
 mod timeline_ui;
 mod transcript_panel;
 mod transport;
+mod update;
+mod update_window;
 mod versions_window;
 mod viewer_overlay;
 mod viewer_pick;
@@ -512,6 +514,9 @@ struct VenturiApp {
     /// Newer unsaved work of the project just opened.
     recovery_offer: Option<vv_session::recovery::Recovered>,
     versions_window: Option<versions_window::VersionsWindow>,
+    updater: Option<update_window::Updater>,
+    /// The window is closing to install an update.
+    restart_to_update: bool,
     running: Option<crash_log::Running>,
     /// The log of the last run, if it did not end well.
     crashed: Option<PathBuf>,
@@ -671,6 +676,8 @@ impl Default for VenturiApp {
             project_manager: None,
             auto_save: None,
             versions_window: None,
+            updater: None,
+            restart_to_update: false,
             running: None,
             crashed: None,
             recovery_offer: None,
@@ -4485,6 +4492,7 @@ impl eframe::App for VenturiApp {
     // Quitting mid-scan is not a crash: keep the next launch from blaming the
     // bundle that is still loading.
     fn on_exit(&mut self) {
+        self.install_update_on_exit();
         if let Some(running) = self.running.take() {
             running.ended();
         }
@@ -4744,6 +4752,7 @@ impl VenturiApp {
         self.show_unsaved_changes_dialog(ui);
         self.show_recovery_offer(ui);
         self.show_versions_window(ui.ctx());
+        self.show_update_notice(ui.ctx());
         self.show_new_timeline_dialog(ui.ctx());
         self.show_record_needs_save(ui.ctx());
         self.show_paste_image_dialog(ui.ctx());
@@ -5561,6 +5570,10 @@ fn main() -> eframe::Result<()> {
     let mut running = crash_log::folder().and_then(crash_log::start);
     let mcp_forced = args.iter().any(|a| a == "--mcp");
     args.retain(|a| a != "--mcp");
+    let update_failed = args
+        .iter()
+        .find_map(|a| a.strip_prefix(update::FAILED_ARGUMENT).map(str::to_owned));
+    args.retain(|a| !a.starts_with(update::FAILED_ARGUMENT));
     // Files to open at startup, as if dropped on the window: this is also how
     // the file manager opens a `.vvproj` (`Exec=vv-app %f`).
     let startup_paths: Vec<PathBuf> = args.into_iter().map(PathBuf::from).collect();
@@ -5624,7 +5637,7 @@ fn main() -> eframe::Result<()> {
         ..Default::default()
     };
 
-    eframe::run_native(
+    let result = eframe::run_native(
         "frametane",
         options,
         Box::new(move |cc| {
@@ -5676,6 +5689,8 @@ fn main() -> eframe::Result<()> {
             app.crashed = running.as_mut().and_then(|r| r.crashed.take());
             app.running = running;
             app.start_auto_save();
+            app.updater = update_failed.map(update_window::Updater::failed);
+            app.look_for_update(&cc.egui_ctx);
             let nothing_to_open = startup_paths.is_empty();
             app.open_paths(startup_paths);
             if nothing_to_open || app.project_error.is_some() {
@@ -5684,7 +5699,9 @@ fn main() -> eframe::Result<()> {
             app.apply_mcp_setting(&cc.egui_ctx);
             Ok(Box::new(app))
         }),
-    )
+    );
+    update::finish();
+    result
 }
 
 /// On Windows eframe saves the window closed while minimized with no size,
