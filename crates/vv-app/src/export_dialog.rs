@@ -32,6 +32,13 @@ pub enum ExportDialogAction {
     },
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Resolution {
+    Percent(u32),
+    ShortSide(u32),
+    Custom,
+}
+
 pub struct ExportDialog {
     /// Asks for the YouTube window with the export.
     pub upload: bool,
@@ -353,22 +360,44 @@ impl ExportDialog {
                 ui.end_row();
 
                 ui.label(t!("export.resolution"));
-                let mut choice = self
-                    .settings
-                    .custom_size
-                    .is_none()
-                    .then_some(self.settings.scale_percent);
-                let size_label = |percent: u32| {
-                    let mut probe = ExportSettings::new(PathBuf::new());
-                    probe.scale_percent = percent;
-                    let (w, h) = probe.output_size(info.resolution);
-                    format!("{w}×{h} ({percent}%)")
+                let mut choice = match (self.settings.custom_size, self.settings.short_side) {
+                    (Some(_), _) => Resolution::Custom,
+                    (None, Some(side)) if side == info.resolution.0.min(info.resolution.1) => {
+                        Resolution::Percent(100)
+                    }
+                    (None, Some(side)) => Resolution::ShortSide(side),
+                    (None, None) => Resolution::Percent(self.settings.scale_percent),
                 };
-                let mut items: Vec<_> = ExportSettings::SCALE_CHOICES
-                    .iter()
-                    .map(|percent| (Some(*percent), size_label(*percent), true))
-                    .collect();
-                items.push((None, t!("export.custom_size").into_owned(), true));
+                let item = |choice: Resolution| {
+                    let mut probe = ExportSettings::new(PathBuf::new());
+                    let name = match choice {
+                        Resolution::Percent(percent) => {
+                            probe.scale_percent = percent;
+                            format!("{percent}%")
+                        }
+                        Resolution::ShortSide(side) => {
+                            probe.short_side = Some(side);
+                            match side {
+                                2160 => "4K".to_owned(),
+                                1440 => "2K".to_owned(),
+                                _ => format!("{side}p"),
+                            }
+                        }
+                        Resolution::Custom => String::new(),
+                    };
+                    let (w, h) = probe.output_size(info.resolution);
+                    (choice, format!("{w}×{h} ({name})"), true)
+                };
+                let (width, height) = info.resolution;
+                // The timeline's own size is listed once, as 100%.
+                let sides = ExportSettings::SHORT_SIDE_CHOICES
+                    .into_iter()
+                    .filter(|&side| side != width.min(height))
+                    .map(Resolution::ShortSide);
+                let percents = ExportSettings::SCALE_CHOICES.map(Resolution::Percent);
+                let mut items: Vec<_> = sides.chain(percents).map(item).collect();
+                let custom = t!("export.custom_size").into_owned();
+                items.push((Resolution::Custom, custom, true));
                 preview_combo(ui, "export_scale", &mut choice, &items, None, None, None);
                 self.select_resolution(choice, info.resolution);
                 ui.end_row();
@@ -552,17 +581,22 @@ impl ExportDialog {
             });
     }
 
-    fn select_resolution(&mut self, choice: Option<u32>, timeline_size: (u32, u32)) {
+    fn select_resolution(&mut self, choice: Resolution, timeline_size: (u32, u32)) {
         if let Some(size) = self.settings.custom_size {
             self.remembered_custom_size = Some(size);
         }
         match choice {
-            None => {
+            Resolution::Custom => {
                 self.settings.custom_size =
                     Some(*self.remembered_custom_size.get_or_insert(timeline_size))
             }
-            Some(percent) => {
+            Resolution::ShortSide(side) => {
                 self.settings.custom_size = None;
+                self.settings.short_side = Some(side);
+            }
+            Resolution::Percent(percent) => {
+                self.settings.custom_size = None;
+                self.settings.short_side = None;
                 self.settings.scale_percent = percent;
             }
         }

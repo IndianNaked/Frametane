@@ -46,6 +46,9 @@ pub struct ExportSettings {
     pub output_path: PathBuf,
     /// Percentage of the timeline resolution.
     pub scale_percent: u32,
+    /// Instead of `scale_percent`: the shorter side, in the timeline's shape.
+    pub short_side: Option<u32>,
+    /// Instead of both.
     pub custom_size: Option<(u32, u32)>,
     pub aspect: AspectMode,
     /// `None` = the timeline's.
@@ -63,12 +66,15 @@ pub struct ExportSettings {
 
 impl ExportSettings {
     pub const SCALE_CHOICES: [u32; 4] = [100, 75, 50, 25];
+    /// 4K, 2K, 1080p and 720p.
+    pub const SHORT_SIDE_CHOICES: [u32; 4] = [2160, 1440, 1080, 720];
     pub const MIN_DIMENSION: u32 = 2;
 
     pub fn new(output_path: PathBuf) -> Self {
         Self {
             output_path,
             scale_percent: 100,
+            short_side: None,
             custom_size: None,
             aspect: AspectMode::Fit,
             fps: None,
@@ -110,6 +116,15 @@ impl ExportSettings {
     pub fn output_size(&self, timeline_size: (u32, u32)) -> (u32, u32) {
         if let Some(size) = self.custom_size {
             return size;
+        }
+        if let Some(short) = self.short_side {
+            let (width, height) = timeline_size;
+            let (from, short) = (f64::from(width.min(height).max(1)), f64::from(short));
+            let scale = |v: u32| {
+                let half = (f64::from(v) * short / from / 2.0).round() as u32;
+                (half * 2).max(Self::MIN_DIMENSION)
+            };
+            return (scale(width), scale(height));
         }
         if self.scale_percent >= 100 {
             return timeline_size;

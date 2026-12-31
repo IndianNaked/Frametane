@@ -1,8 +1,10 @@
 # Export dimensions
 
 Choose **File > Export** and select a destination file. In **Resolution**, choose
-a percentage of the timeline's dimensions or **Custom** to enter an independent
-width and height. Returning to Custom restores the last dimensions you entered.
+**4K**, **2K**, **1080p** or **720p**, a percentage of the timeline's dimensions,
+or **Custom** to enter an independent width and height. The named sizes keep the
+timeline's shape and can be larger than it: a 1080p timeline exports in 4K, with
+its titles drawn at 4K and its larger sources at their own detail. Returning to Custom restores the last dimensions you entered.
 
 Width and height must be even and at least 2 pixels. The maximum size depends on
 the GPU used for composition. Before creating the output file, export checks
@@ -18,7 +20,7 @@ For a custom size with a different aspect ratio, choose:
 
 These options resize the completed timeline image, including titles, overlays,
 masks and clip transforms. High-precision composition stays in its work format
-until the final conversion to the encoded image. Percentage presets preserve
+until the final conversion to the encoded image. Named sizes and percentages preserve
 the timeline's composition and do not use the custom aspect option.
 
 Export dimensions do not change the project or timeline settings. The frame

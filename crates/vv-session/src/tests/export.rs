@@ -2067,3 +2067,22 @@ fn an_absurd_export_rate_is_an_error() {
     let result = export_timeline(&project, timeline, &settings, 0..10, &progress, &cancel);
     assert!(matches!(result, Err(ExportError::Failed(_))));
 }
+
+#[test]
+fn a_named_size_keeps_the_shape_of_the_timeline_and_can_enlarge_it() {
+    let mut settings = ExportSettings::new(PathBuf::from("out.mp4"));
+    settings.scale_percent = 50;
+    settings.short_side = Some(2160);
+    for (timeline, output) in [
+        ((1920, 1080), (3840, 2160)),
+        ((1080, 1920), (2160, 3840)),
+        ((1080, 1080), (2160, 2160)),
+        ((3440, 1440), (5160, 2160)),
+        ((1366, 768), (3842, 2160)),
+    ] {
+        assert_eq!(settings.output_size(timeline), output);
+        assert!(!settings.needs_timeline_texture(timeline));
+    }
+    settings.custom_size = Some((640, 480));
+    assert_eq!(settings.output_size((1920, 1080)), (640, 480));
+}

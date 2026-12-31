@@ -2,8 +2,6 @@
 
 use super::*;
 
-const DISCORD_INVITE: &str = "https://discord.gg/3v2xjXFnZv";
-
 fn version_text() -> String {
     let number = env!("CARGO_PKG_VERSION");
     let build = crate::update::BUILD;
@@ -824,10 +822,6 @@ impl VenturiApp {
                             ui.close();
                         }
                         ui.separator();
-                        if icons::menu_item(ui, true, None, t!("menu.discord")).clicked() {
-                            ui.ctx().open_url(egui::OpenUrl::new_tab(DISCORD_INVITE));
-                            ui.close();
-                        }
                         let updates = crate::update::installed().is_some();
                         if updates && icons::menu_item(ui, true, None, t!("update.menu")).clicked()
                         {

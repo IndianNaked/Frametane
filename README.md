@@ -163,7 +163,7 @@ stay fluid even on modest hardware.
 ## Contributing
 
 Issues and pull requests are welcome. For questions, feedback and feature
-ideas, join the [Discord server](https://discord.gg/3v2xjXFnZv). Before
+ideas, open an [issue](https://github.com/IndianNaked/Frametane/issues). Before
 opening a PR:
 
 ```sh

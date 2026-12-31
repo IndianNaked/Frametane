@@ -3,15 +3,15 @@ use super::*;
 #[test]
 fn selecting_resolution_preserves_custom_edits_without_a_numeric_sentinel() {
     let mut dialog = ExportDialog::new(ExportSettings::new(PathBuf::from("out.mp4")), Vec::new());
-    dialog.select_resolution(None, (8192, 4320));
+    dialog.select_resolution(Resolution::Custom, (8192, 4320));
     assert_eq!(dialog.settings.custom_size, Some((8192, 4320)));
     dialog.settings.custom_size = Some((10000, 2000));
-    dialog.select_resolution(Some(75), (8192, 4320));
+    dialog.select_resolution(Resolution::Percent(75), (8192, 4320));
     assert_eq!(dialog.settings.custom_size, None);
     assert_eq!(dialog.settings.scale_percent, 75);
-    dialog.select_resolution(None, (1920, 1080));
+    dialog.select_resolution(Resolution::Custom, (1920, 1080));
     assert_eq!(dialog.settings.custom_size, Some((10000, 2000)));
-    dialog.select_resolution(Some(100), (16384, 16384));
+    dialog.select_resolution(Resolution::Percent(100), (16384, 16384));
     assert!(dialog.settings.valid_output_size((16384, 16384)));
 }
 
