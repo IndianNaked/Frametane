@@ -421,7 +421,6 @@ struct VenturiApp {
     browse_playhead: FrameIdx,
     /// In/out of the preview: the portion dragged from the viewer onto the timeline.
     browse_marks: transport::MarkRange,
-    browse_audio_streams: usize,
 
     /// Video buffer of the timeline. `None` until there is a timeline.
     render_ahead: Option<render_ahead::RenderAhead>,
@@ -625,7 +624,6 @@ impl Default for VenturiApp {
             browsing: None,
             browse_playhead: 0,
             browse_marks: transport::MarkRange::default(),
-            browse_audio_streams: 0,
             render_ahead: None,
             render_ahead_generation: 0,
             timeline_audio: None,
@@ -795,7 +793,6 @@ impl VenturiApp {
             self.timeline_audio().pause();
         }
         self.reset_playback_speed_to_normal();
-        self.browse_audio_streams = meta.audio_stream_count();
         let has_video = meta.has_video;
         self.preview_meta = Some(meta);
         self.preview_error = None;
@@ -812,6 +809,7 @@ impl VenturiApp {
                         item.content_hash,
                         item.meta.audio_stream_count(),
                         vv_media::recommended_num_peaks(secs),
+                        false,
                     );
             }
             return;
@@ -1006,7 +1004,7 @@ impl VenturiApp {
         if self.browsing.is_some() {
             if let Some((path, meta)) = browsed {
                 let duration_secs = meta.duration_frames as f64 / meta.fps.as_f64().max(1e-9);
-                audio.sync_media(&path, self.browse_audio_streams, fps, duration_secs);
+                audio.sync_media(&path, meta.used_audio_streams(), fps, duration_secs);
             }
         } else if let Some(timeline_id) = self.timeline_id {
             audio.sync(
@@ -1443,6 +1441,13 @@ impl VenturiApp {
     /// reading the cache file once per key.
     fn ensure_waveforms_loaded(&mut self) {
         if let Some(worker) = &self.waveform_worker {
+            for (hash, uses) in worker.drain_uses() {
+                for item in self.session.project.media_pool.values_mut() {
+                    if item.content_hash == hash && item.meta.file.stream_uses.is_empty() {
+                        item.meta.file.stream_uses.clone_from(&uses);
+                    }
+                }
+            }
             let arrived = worker.drain_ready();
             for key in &arrived {
                 self.waveform_missing.remove(key);
@@ -1500,7 +1505,9 @@ impl VenturiApp {
         self.browsing_item()
             .filter(|item| item.meta.has_audio && item.compound.is_none())
             .map(|item| {
-                (0..item.meta.audio_stream_count())
+                item.meta
+                    .used_audio_streams()
+                    .into_iter()
                     .map(|stream| (item.content_hash, stream))
                     .collect()
             })
@@ -5553,6 +5560,18 @@ fn app_icon() -> Option<egui::IconData> {
 
 pub(crate) const APP_NAME: &str = "Frametane";
 
+fn configure_input(ctx: &egui::Context) {
+    // Timeline zoom with Alt+scroll instead of the default Ctrl.
+    // Shift+scroll is left free for the vertical zoom of the tracks,
+    // so the horizontal scroll moves to Ctrl+scroll.
+    ctx.options_mut(|o| {
+        o.input_options.zoom_modifier = egui::Modifiers::ALT;
+        o.input_options.horizontal_scroll_modifier = egui::Modifiers::CTRL;
+        // It would take Ctrl+Plus and Ctrl+Minus from the timeline.
+        o.zoom_with_keyboard = false;
+    });
+}
+
 fn main() -> eframe::Result<()> {
     env_logger::init();
 
@@ -5641,13 +5660,7 @@ fn main() -> eframe::Result<()> {
         "frametane",
         options,
         Box::new(move |cc| {
-            // Timeline zoom with Alt+scroll instead of the default Ctrl.
-            // Shift+scroll is left free for the vertical zoom of the tracks,
-            // so the horizontal scroll moves to Ctrl+scroll.
-            cc.egui_ctx.options_mut(|o| {
-                o.input_options.zoom_modifier = egui::Modifiers::ALT;
-                o.input_options.horizontal_scroll_modifier = egui::Modifiers::CTRL;
-            });
+            configure_input(&cc.egui_ctx);
             theme::apply(&cc.egui_ctx);
             let mut app = VenturiApp::default();
             app.zero_copy = zero_copy;

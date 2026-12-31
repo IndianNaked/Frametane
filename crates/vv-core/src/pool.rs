@@ -300,6 +300,56 @@ impl Command for SetMediaFolder {
     }
 }
 
+/// Whether audio stream `stream` of the media goes on the timeline with them,
+/// from the next insertion on.
+#[derive(Debug)]
+pub struct UseAudioStream {
+    media: Vec<MediaId>,
+    stream: usize,
+    used: bool,
+    old: RefCell<Vec<(MediaId, bool)>>,
+}
+
+impl UseAudioStream {
+    pub fn new(media: Vec<MediaId>, stream: usize, used: bool) -> Self {
+        Self {
+            media,
+            stream,
+            used,
+            old: RefCell::new(Vec::new()),
+        }
+    }
+
+    fn slot<'a>(&self, project: &'a mut Project, id: MediaId) -> Option<&'a mut bool> {
+        let uses = &mut project.media_pool.get_mut(id)?.meta.file.stream_uses;
+        uses.get_mut(self.stream).map(|s| &mut s.used)
+    }
+}
+
+impl Command for UseAudioStream {
+    fn label(&self) -> CommandLabel {
+        CommandLabel::ChooseAudioTracks
+    }
+
+    fn apply(&mut self, project: &mut Project) {
+        let mut old = self.old.borrow_mut();
+        old.clear();
+        for &id in &self.media {
+            if let Some(used) = self.slot(project, id) {
+                old.push((id, std::mem::replace(used, self.used)));
+            }
+        }
+    }
+
+    fn undo(&self, project: &mut Project) {
+        for (id, used) in self.old.borrow_mut().drain(..) {
+            if let Some(slot) = self.slot(project, id) {
+                *slot = used;
+            }
+        }
+    }
+}
+
 /// Moves `folder` into `parent`: check `Project::can_move_folder` first.
 #[derive(Debug)]
 pub struct MoveFolder {

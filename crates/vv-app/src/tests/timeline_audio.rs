@@ -494,11 +494,11 @@ fn after_a_rescan(rescan: impl Fn(&mut TimelineAudio)) {
     );
 
     let media = PathBuf::from("/preview.wav");
-    audio.synced_media = Some(media.clone());
+    audio.synced_media = Some((media.clone(), vec![0]));
     rescan(&mut audio);
     assert_eq!(
         audio.synced_media,
-        Some(media),
+        Some((media, vec![0])),
         "the plugin-free media mix is not rebuilt"
     );
 }

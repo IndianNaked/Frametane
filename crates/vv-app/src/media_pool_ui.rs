@@ -296,6 +296,7 @@ enum ProjectAction {
     RelinkFolder(FolderId),
     ImportOtio,
     NewTimeline,
+    UseAudioStream(usize, bool),
 }
 
 impl PoolMenus<MediaId, FolderId> for ProjectMenus<'_> {
@@ -332,6 +333,36 @@ impl PoolMenus<MediaId, FolderId> for ProjectMenus<'_> {
         if ui.button(relink).clicked() {
             out.push(MenuChoice::Action(ProjectAction::Relink));
             ui.close();
+        }
+        let uses = &entry.meta.file.stream_uses;
+        if !uses.is_empty() {
+            ui.menu_button(t!("pool.audio_tracks"), |ui| {
+                ui.weak(t!("pool.audio_tracks_hint"));
+                let in_use = uses.iter().filter(|s| s.used).count();
+                for (stream, choice) in uses.iter().enumerate() {
+                    let name = t!("pool.audio_track", number = stream + 1);
+                    let label = match choice.kind {
+                        vv_core::StreamKind::Own => name.into_owned(),
+                        vv_core::StreamKind::Mix => format!("{name}: {}", t!("pool.audio_mix")),
+                        vv_core::StreamKind::Repeat => {
+                            format!("{name}: {}", t!("pool.audio_repeat"))
+                        }
+                        vv_core::StreamKind::Silent => {
+                            format!("{name}: {}", t!("pool.audio_silent"))
+                        }
+                    };
+                    let mut used = choice.used;
+                    let last = used && in_use == 1;
+                    if ui
+                        .add_enabled(!last, egui::Checkbox::new(&mut used, label))
+                        .changed()
+                    {
+                        out.push(MenuChoice::Action(ProjectAction::UseAudioStream(
+                            stream, used,
+                        )));
+                    }
+                }
+            });
         }
         ui.separator();
         if ui
@@ -674,6 +705,11 @@ impl VenturiApp {
                     self.relink_folder_dialog(folder)
                 }
                 PoolEvent::Action(ProjectAction::ImportOtio) => self.import_otio_dialog(),
+                PoolEvent::Action(ProjectAction::UseAudioStream(stream, used)) => {
+                    let media = self.media_pool_state.selected.iter().copied().collect();
+                    self.session
+                        .apply(Box::new(vv_core::UseAudioStream::new(media, stream, used)));
+                }
                 PoolEvent::Action(ProjectAction::NewTimeline) => self.open_new_timeline_dialog(),
             }
         }

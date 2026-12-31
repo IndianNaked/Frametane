@@ -141,7 +141,7 @@ pub struct TimelineAudio {
     scrub_snippet: Option<(Instant, u64)>,
     synced: Option<(TimelineId, u64)>,
     /// Media of the media pool preview currently in the snapshot.
-    synced_media: Option<PathBuf>,
+    synced_media: Option<(PathBuf, Vec<usize>)>,
     /// At most one stretch in flight; a result with another id is stale.
     stretch_request: Option<StretchRequest>,
     /// The tempo of a new window wanted from where the playhead will be,
@@ -230,16 +230,25 @@ impl TimelineAudio {
         self.publish();
     }
 
-    /// Like `sync`, but for the preview of a media: plays all its
+    /// Like `sync`, but for the preview of a media: plays its
     /// `audio_streams` from the start of the file, without a timeline.
-    pub fn sync_media(&mut self, path: &Path, audio_streams: usize, fps: f64, duration_secs: f64) {
+    pub fn sync_media(
+        &mut self,
+        path: &Path,
+        audio_streams: Vec<usize>,
+        fps: f64,
+        duration_secs: f64,
+    ) {
         self.buffers.set_playhead(self.position_sample());
         let buffers_arrived = self.buffers.poll();
-        let content_changed = self.synced_media.as_deref() != Some(path);
+        let content_changed = !self
+            .synced_media
+            .as_ref()
+            .is_some_and(|(synced, streams)| synced == path && *streams == audio_streams);
         if !buffers_arrived && !content_changed {
             return;
         }
-        self.synced_media = Some(path.to_path_buf());
+        self.synced_media = Some((path.to_path_buf(), audio_streams.clone()));
         self.synced = None;
         if self.mixer.is_none() {
             return;
@@ -248,7 +257,8 @@ impl TimelineAudio {
         let channels = self.mix.channels;
         let frames = 0..(duration_secs.max(0.0) * rate as f64).ceil() as u64;
         self.buffers.begin_media_pass();
-        let buffers: Vec<_> = (0..audio_streams)
+        let buffers: Vec<_> = audio_streams
+            .into_iter()
             .filter_map(|stream| self.buffers.media_frames(path, stream, frames.clone()))
             .collect();
         self.buffers.sweep_unused();

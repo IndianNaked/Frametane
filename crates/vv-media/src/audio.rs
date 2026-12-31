@@ -399,6 +399,13 @@ fn decode_streams(
     if let Some(secs) = seek_to {
         seek(&mut ictx, &mut decoders, out_rate, secs)?;
     }
+    // Not even read from the disk by the demuxers that can skip them, as mp4.
+    for mut stream in ictx.streams_mut() {
+        if slot_of(&decoders, stream.index()).is_none() {
+            // SAFETY: a plain field, of a stream borrowed mutably.
+            unsafe { (*stream.as_mut_ptr()).discard = ffmpeg::ffi::AVDiscard::AVDISCARD_ALL };
+        }
+    }
 
     let mut samples = Vec::new();
     // Container time of the furthest packet read.

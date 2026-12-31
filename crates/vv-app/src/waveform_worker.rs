@@ -4,6 +4,8 @@
 use std::path::PathBuf;
 use std::sync::mpsc;
 
+use vv_core::StreamUse;
+
 use crate::worker::Worker;
 
 struct Job {
@@ -11,19 +13,33 @@ struct Job {
     content_hash: u64,
     audio_streams: usize,
     num_peaks: usize,
+    /// Its streams are still to be compared.
+    compare: bool,
 }
 
 pub struct WaveformWorker {
     worker: Worker<Job>,
     /// `(content_hash, stream_index)` of the waveforms ready on disk.
     ready_rx: mpsc::Receiver<(u64, usize)>,
+    /// Per `content_hash`.
+    uses_rx: mpsc::Receiver<(u64, Vec<StreamUse>)>,
 }
 
 impl WaveformWorker {
     pub fn spawn() -> Self {
         let (ready_tx, ready_rx) = mpsc::channel();
+        let (uses_tx, uses_rx) = mpsc::channel();
         let worker = Worker::spawn(move |rx: mpsc::Receiver<Job>| {
             while let Ok(job) = rx.recv() {
+                if job.compare {
+                    match vv_media::stream_uses(&job.path, job.audio_streams) {
+                        Ok(uses) => drop(uses_tx.send((job.content_hash, uses))),
+                        Err(e) => eprintln!(
+                            "[waveform_worker] audio of {} not compared: {e}",
+                            job.path.display()
+                        ),
+                    }
+                }
                 for key in generate(&job) {
                     if ready_tx.send(key).is_err() {
                         return;
@@ -31,12 +47,21 @@ impl WaveformWorker {
                 }
             }
         });
-        Self { worker, ready_rx }
+        Self {
+            worker,
+            ready_rx,
+            uses_rx,
+        }
     }
 
     /// Waveforms completed since the last call.
     pub fn drain_ready(&self) -> Vec<(u64, usize)> {
         self.ready_rx.try_iter().collect()
+    }
+
+    /// What the streams compared since the last call are for.
+    pub fn drain_uses(&self) -> Vec<(u64, Vec<StreamUse>)> {
+        self.uses_rx.try_iter().collect()
     }
 
     /// Queues generation of the waveforms of all audio streams of `path`
@@ -47,12 +72,14 @@ impl WaveformWorker {
         content_hash: u64,
         audio_streams: usize,
         num_peaks: usize,
+        compare: bool,
     ) {
         self.worker.send(Job {
             path,
             content_hash,
             audio_streams,
             num_peaks,
+            compare,
         });
     }
 }

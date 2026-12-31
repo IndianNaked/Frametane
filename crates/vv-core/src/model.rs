@@ -261,6 +261,27 @@ pub struct MediaFileInfo {
     pub title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub artist: Option<String>,
+    /// One per audio stream; empty until they have been compared.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub stream_uses: Vec<StreamUse>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StreamKind {
+    /// Sound no other stream has.
+    Own,
+    /// The sum of other streams.
+    Mix,
+    /// The same sound as another stream, at any volume.
+    Repeat,
+    Silent,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StreamUse {
+    pub kind: StreamKind,
+    /// Goes on the timeline with the media: the user can change it.
+    pub used: bool,
 }
 
 impl MediaMeta {
@@ -271,6 +292,15 @@ impl MediaMeta {
         } else {
             0
         }
+    }
+
+    /// Audio streams that go on the timeline: all of them until compared.
+    pub fn used_audio_streams(&self) -> Vec<usize> {
+        let count = self.audio_stream_count();
+        let uses = &self.file.stream_uses;
+        (0..count)
+            .filter(|&i| uses.len() != count || uses[i].used)
+            .collect()
     }
 
     /// A still image imported into the pool: it has video but no audio, and

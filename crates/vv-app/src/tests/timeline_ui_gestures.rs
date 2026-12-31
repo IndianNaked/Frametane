@@ -961,3 +961,28 @@ fn a_dragged_video_shows_every_audio_around_what_is_there() {
     assert_eq!(rows.len(), 4, "{rows:?}");
     assert_eq!(rows[1..], [-1, 1, 2], "A1, A3 and a new A4");
 }
+
+#[test]
+fn the_horizontal_scrollbar_moves_the_timeline() {
+    let mut track = Track::new(TrackKind::Video);
+    track.clips = vec![Clip::from_source_range(
+        ClipId(900),
+        ClipSource::SolidColor,
+        0,
+        5000,
+        0,
+        Rational::one(),
+    )];
+    let mut h = Harness::new(vec![track]);
+    let start = h.rect(ClipId(900)).left();
+    let bar = egui::pos2(start + 20.0, 700.0 - HSCROLLBAR_HEIGHT);
+
+    h.drag(bar, egui::vec2(100.0, 0.0));
+    let scrolled = h.rect(ClipId(900)).left();
+    assert!(scrolled < start - 500.0, "{start} -> {scrolled}");
+    assert_eq!(h.history.position(), 0);
+
+    h.click(bar);
+    h.frame(Vec::new());
+    assert_eq!(h.rect(ClipId(900)).left(), start);
+}

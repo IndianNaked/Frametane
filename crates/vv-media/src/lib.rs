@@ -12,6 +12,7 @@ mod h264_headers;
 pub mod hw;
 pub mod probe;
 pub mod proxy;
+pub mod streams;
 pub mod thumbnail;
 pub mod waveform;
 
@@ -31,6 +32,7 @@ pub use probe::{
     VIDEO_EXTENSIONS, audio_streams, content_fingerprint, is_image_path, is_media_path, probe,
     probe_file_info, probe_image, probe_media, probe_tags,
 };
+pub use streams::stream_uses;
 pub use thumbnail::{Thumbnail, generate_thumbnail};
 pub use waveform::{
     Waveform, generate_waveforms, load_waveform, recommended_num_peaks, waveform_exists,

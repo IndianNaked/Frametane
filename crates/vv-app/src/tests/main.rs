@@ -5953,3 +5953,24 @@ fn a_window_closed_while_minimized_opens_usable() {
         .with_inner_size([900.0, 600.0]);
     assert_eq!(with_usable_window(chosen.clone()), chosen);
 }
+
+#[test]
+fn ctrl_minus_is_left_to_the_timeline() {
+    let ctx = egui::Context::default();
+    configure_input(&ctx);
+    let minus = egui::Event::Key {
+        key: egui::Key::Minus,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::COMMAND,
+    };
+    for events in [vec![minus], Vec::new()] {
+        let input = egui::RawInput {
+            events,
+            ..Default::default()
+        };
+        ctx.run_ui(input, |_| {}).textures_delta.clear();
+    }
+    assert_eq!(ctx.zoom_factor(), 1.0);
+}

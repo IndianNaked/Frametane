@@ -268,3 +268,27 @@ pool.grid_root:
 pool.folder_open_hint:
   en: "Double click a folder to open it"
   it: "Doppio click su una cartella per aprirla"
+
+pool.audio_tracks:
+  en: "Audio tracks"
+  it: "Tracce audio"
+
+pool.audio_tracks_hint:
+  en: "Placed on the timeline from now on"
+  it: "Inserite nella timeline d'ora in poi"
+
+pool.audio_track:
+  en: "Track %{number}"
+  it: "Traccia %{number}"
+
+pool.audio_mix:
+  en: "mix of the others"
+  it: "mix delle altre"
+
+pool.audio_repeat:
+  en: "same sound as another"
+  it: "stesso suono di un'altra"
+
+pool.audio_silent:
+  en: "silent"
+  it: "silenziosa"

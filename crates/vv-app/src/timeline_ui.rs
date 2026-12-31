@@ -40,6 +40,8 @@ const MIN_PANE_HEIGHT: f32 = 20.0;
 /// scrolls: without it, with many tracks there would be nowhere to drag a new one.
 const NEW_TRACK_ZONE_HEIGHT: f32 = 24.0;
 const PANE_SCROLLBAR_WIDTH: f32 = 8.0;
+/// Strip at the bottom with the horizontal scrollbar.
+const HSCROLLBAR_HEIGHT: f32 = 14.0;
 
 /// (track, id): the id is a global counter, the track serves to find it.
 type ClipKey = (usize, ClipId);
@@ -1332,6 +1334,42 @@ fn interact_divider(
     );
 }
 
+/// Along the bottom of the timeline, under the tracks.
+fn show_horizontal_scrollbar(
+    ui: &egui::Ui,
+    scroll_id: egui::Id,
+    panel_rect: egui::Rect,
+    content_width: f32,
+    state: &mut TimelineState,
+) {
+    let track_rect = egui::Rect::from_min_max(
+        egui::pos2(
+            panel_rect.left() + TRACK_HEADER_WIDTH,
+            panel_rect.bottom() - HSCROLLBAR_HEIGHT,
+        ),
+        panel_rect.max,
+    )
+    .shrink2(egui::vec2(2.0, 2.0));
+    let Some(mut scroll) = egui::containers::scroll_area::State::load(ui.ctx(), scroll_id) else {
+        return;
+    };
+    let max_offset = content_width - (panel_rect.width() - TRACK_HEADER_WIDTH).max(1.0);
+    if let Some(offset) = scrollbar(
+        ui,
+        ui.painter(),
+        track_rect,
+        scroll_id.with("bar"),
+        egui::Direction::LeftToRight,
+        scroll.offset.x,
+        max_offset,
+    ) {
+        state.hscroll_vel = 0.0;
+        scroll.offset.x = offset;
+        scroll.store(ui.ctx(), scroll_id);
+        ui.ctx().request_repaint();
+    }
+}
+
 /// Vertical scrollbar of a box; `offset` measured from the top.
 /// Returns the new offset if the user drags it.
 fn pane_scrollbar(
@@ -1342,19 +1380,31 @@ fn pane_scrollbar(
     offset: f32,
     max_offset: f32,
 ) -> Option<f32> {
-    if max_offset <= 0.0 || track_rect.height() <= 0.0 {
+    let down = egui::Direction::TopDown;
+    scrollbar(ui, painter, track_rect, id, down, offset, max_offset)
+}
+
+fn scrollbar(
+    ui: &egui::Ui,
+    painter: &egui::Painter,
+    track_rect: egui::Rect,
+    id: egui::Id,
+    direction: egui::Direction,
+    offset: f32,
+    max_offset: f32,
+) -> Option<f32> {
+    let axis = usize::from(direction.is_vertical());
+    let length = track_rect.size()[axis];
+    if max_offset <= 0.0 || length <= 0.0 {
         return None;
     }
-    let content_height = track_rect.height() + max_offset;
-    let thumb_height = (track_rect.height() * track_rect.height() / content_height)
+    let thumb_length = (length * length / (length + max_offset))
         .max(16.0)
-        .min(track_rect.height());
-    let travel = track_rect.height() - thumb_height;
-    let thumb_top = track_rect.top() + travel * offset / max_offset;
-    let thumb_rect = egui::Rect::from_min_size(
-        egui::pos2(track_rect.left(), thumb_top),
-        egui::vec2(track_rect.width(), thumb_height),
-    );
+        .min(length);
+    let travel = length - thumb_length;
+    let mut thumb_rect = track_rect;
+    thumb_rect.min[axis] += travel * (offset / max_offset).clamp(0.0, 1.0);
+    thumb_rect.max[axis] = thumb_rect.min[axis] + thumb_length;
     let resp = ui.interact(track_rect, id, egui::Sense::click_and_drag());
     let active = resp.hovered() || resp.dragged();
     painter.rect_filled(track_rect, 4.0, egui::Color32::from_black_alpha(90));
@@ -1363,14 +1413,17 @@ fn pane_scrollbar(
         4.0,
         egui::Color32::from_gray(if active { 170 } else { 120 }),
     );
-    if resp.dragged() && travel > 0.0 {
-        return Some((offset + resp.drag_delta().y * max_offset / travel).clamp(0.0, max_offset));
+    if travel <= 0.0 {
+        return None;
+    }
+    if resp.dragged() {
+        let moved = resp.drag_delta()[axis] * max_offset / travel;
+        return Some((offset + moved).clamp(0.0, max_offset));
     }
     if resp.clicked()
         && let Some(pos) = resp.interact_pointer_pos()
-        && travel > 0.0
     {
-        let target = (pos.y - track_rect.top() - thumb_height / 2.0) / travel * max_offset;
+        let target = (pos[axis] - track_rect.min[axis] - thumb_length / 2.0) / travel * max_offset;
         return Some(target.clamp(0.0, max_offset));
     }
     None
@@ -1932,7 +1985,7 @@ fn drag_set_segments(
                 len,
                 has_video: d.takes_video(meta),
                 audio_streams: if d.takes_audio(meta) {
-                    meta.audio_stream_count()
+                    meta.used_audio_streams().len()
                 } else {
                     0
                 },
@@ -2143,7 +2196,7 @@ pub fn show_timeline(
         .filter(|k| **k == TrackKind::Video)
         .count();
     let audio_count = track_count - video_count;
-    let avail_below_ruler = (panel_rect.height() - RULER_HEIGHT).max(0.0);
+    let avail_below_ruler = (panel_rect.height() - RULER_HEIGHT - HSCROLLBAR_HEIGHT).max(0.0);
     let mut layout = PaneLayout::new(avail_below_ruler, video_count, audio_count, state);
     let dt = ui.input(|i| i.stable_dt).min(0.1);
     if !kinetic_scroll_enabled {
@@ -2262,6 +2315,8 @@ pub fn show_timeline(
 
         egui::ScrollArea::horizontal()
             .id_salt("timeline_scroll")
+            // Its own would lie on the ruler, the only part allocated.
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
             // `auto_shrink` off: otherwise the panel closes back to the content and
             // its resize springs back.
             .auto_shrink([false, false])
@@ -4108,6 +4163,7 @@ pub fn show_timeline(
                     state.audio_scroll = offset;
                 }
             });
+        show_horizontal_scrollbar(ui, scroll_id, panel_rect, content_width, state);
     });
 
     if let Some(action) = pending {

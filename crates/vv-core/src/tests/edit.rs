@@ -860,3 +860,32 @@ fn slip_clips_moves_the_content_of_the_whole_group_and_undoes() {
     history.undo(&mut project);
     assert_eq!(snapshot(&project, tl), before);
 }
+
+#[test]
+fn insert_media_leaves_out_the_streams_not_in_use() {
+    let (mut project, tl) = project_with_tracks(&[TrackKind::Video, TrackKind::Audio]);
+    let mut history = History::default();
+    let media = media(&mut project, 4);
+    project.media_pool[media].meta.file.stream_uses = [false, true, false, true]
+        .map(|used| crate::StreamUse {
+            kind: crate::StreamKind::Own,
+            used,
+        })
+        .to_vec();
+    let insert = MediaInsert {
+        media_id: media,
+        source_in: 0,
+        source_out: 50,
+        video: true,
+        audio: true,
+    };
+
+    let clips = insert_media(&mut project, &mut history, tl, insert, 0, on_video(0)).unwrap();
+
+    let timeline = &project.timelines[tl];
+    let streams: Vec<usize> = clips[1..]
+        .iter()
+        .map(|&(t, id)| timeline.clip(t, id).unwrap().audio_stream_index)
+        .collect();
+    assert_eq!(streams, [1, 3]);
+}

@@ -204,6 +204,13 @@ pub fn probe(path: &Path) -> Result<MediaMeta, crate::MediaError> {
     } else {
         nominal_duration_frames
     };
+    let mut file = file_info(path, &input);
+    if duration_secs <= COMPARED_AT_ONCE_SECS {
+        file.stream_uses = crate::stream_uses(path, audio_streams.into()).unwrap_or_else(|e| {
+            eprintln!("[probe] {}: audio not compared: {e}", path.display());
+            Vec::new()
+        });
+    }
     Ok(MediaMeta {
         duration_frames,
         fps,
@@ -214,7 +221,7 @@ pub fn probe(path: &Path) -> Result<MediaMeta, crate::MediaError> {
         sample_rate,
         channels,
         audio_streams,
-        file: file_info(path, &input),
+        file,
     })
 }
 
@@ -389,6 +396,10 @@ pub fn probe_image(path: &Path) -> Result<MediaMeta, crate::MediaError> {
     })
 }
 
+/// Longest file whose audio streams are compared before the import ends, which
+/// takes about 0.3 s per 80 s: the app compares the others in the background.
+const COMPARED_AT_ONCE_SECS: f64 = 600.0;
+
 fn file_info(path: &Path, input: &ffmpeg::format::context::Input) -> MediaFileInfo {
     let codec_name = |s: &ffmpeg::format::stream::Stream| s.parameters().id().name().to_owned();
     let audio = input.streams().best(ffmpeg::media::Type::Audio);
@@ -409,6 +420,7 @@ fn file_info(path: &Path, input: &ffmpeg::format::context::Input) -> MediaFileIn
         audio_codec: audio.as_ref().map(codec_name),
         title: tag(&["title"]),
         artist: tag(&["artist", "author", "album_artist"]),
+        stream_uses: Vec::new(),
     }
 }
 

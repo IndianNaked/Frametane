@@ -42,6 +42,7 @@ pub use persistence::{
 };
 pub use pool::{
     AddEntities, DeleteFolder, MoveFolder, RenameFolder, RenameTimeline, SetMediaFolder,
+    UseAudioStream,
 };
 pub use stable_hash::{StableHasher, stable_hash};
 pub use timeline_format::{SetTimelineFormat, TimelineFormat};

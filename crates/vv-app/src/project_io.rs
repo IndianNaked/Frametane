@@ -275,6 +275,7 @@ impl VenturiApp {
                     item.content_hash,
                     item.meta.audio_stream_count(),
                     num_peaks,
+                    item.meta.audio_stream_count() > 1 && item.meta.file.stream_uses.is_empty(),
                 );
         }
     }

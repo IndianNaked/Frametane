@@ -93,6 +93,7 @@ pub enum CommandLabel {
     NewFolder,
     RenameFolder,
     MoveToFolder,
+    ChooseAudioTracks,
     DeleteFolder,
     ProcessingPrecision,
 }

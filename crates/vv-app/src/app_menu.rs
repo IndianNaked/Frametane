@@ -1073,6 +1073,7 @@ fn command_label(label: vv_core::CommandLabel) -> std::borrow::Cow<'static, str>
         L::NewFolder => t!("history.new_folder"),
         L::RenameFolder => t!("history.rename_folder"),
         L::MoveToFolder => t!("history.move_to_folder"),
+        L::ChooseAudioTracks => t!("pool.audio_tracks"),
         L::DeleteFolder => t!("history.delete_folder"),
         L::ProcessingPrecision => t!("history.processing_precision"),
     }

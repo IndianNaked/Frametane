@@ -510,7 +510,7 @@ pub fn audio_destinations(
     (0..streams).map(|_| free.next()).collect()
 }
 
-/// Inserts the video clip and one audio clip per stream at `start`, all in
+/// Inserts the video clip and one audio clip per stream in use at `start`, all in
 /// one link group. The video overwrites its track, the audio goes where
 /// `audio_destinations` says, creating the tracks that are missing. Returns
 /// the new clips, or `None` for an unknown media.
@@ -532,12 +532,12 @@ pub fn insert_media(
     // Without audio tracks the audio of a video is dropped, but an
     // audio-only insertion creates them.
     let takes_video = insert.video && meta.has_video;
-    let num_audio_streams = if !(insert.audio && meta.has_audio) {
-        0
+    let streams = if !(insert.audio && meta.has_audio) {
+        Vec::new()
     } else if has_audio_tracks || !takes_video {
-        meta.audio_stream_count()
+        meta.used_audio_streams()
     } else {
-        0
+        Vec::new()
     };
     let first_rank = match (tracks.audio, tracks.video) {
         (Some(audio), _) => rank_of(TrackKind::Audio, audio),
@@ -552,7 +552,7 @@ pub fn insert_media(
         ..tracks
     };
     let range = (start, start + len);
-    let destinations = audio_destinations(tl, replacing, first_rank, num_audio_streams, range);
+    let destinations = audio_destinations(tl, replacing, first_rank, streams.len(), range);
     if destinations.contains(&None) {
         // The audio of a video on V3 goes on A3 even without an A2.
         for _ in tl.tracks_of_kind(TrackKind::Audio).count()..first_rank {
@@ -566,9 +566,7 @@ pub fn insert_media(
         })
         .collect();
 
-    let audio_clip_ids: Vec<ClipId> = (0..num_audio_streams)
-        .map(|_| project.alloc_clip_id())
-        .collect();
+    let audio_clip_ids: Vec<ClipId> = streams.iter().map(|_| project.alloc_clip_id()).collect();
     let video_id = takes_video.then(|| project.alloc_clip_id());
     let new_clip = |id| {
         Clip::from_source_range(
@@ -584,8 +582,10 @@ pub fn insert_media(
     if let (Some(id), Some(video_track)) = (video_id, tracks.video) {
         new_clips.push((video_track, new_clip(id), Some(0)));
     }
-    for (stream_index, (&track_index, &clip_id)) in
-        audio_track_indices.iter().zip(&audio_clip_ids).enumerate()
+    for ((&stream_index, &track_index), &clip_id) in streams
+        .iter()
+        .zip(&audio_track_indices)
+        .zip(&audio_clip_ids)
     {
         let mut audio_clip = new_clip(clip_id);
         audio_clip.audio_stream_index = stream_index;

@@ -430,3 +430,25 @@ fn rename_folder_undo_restores_the_name() {
 
     assert_eq!(project.folders[folder].name, "old");
 }
+
+#[test]
+fn choosing_an_audio_stream_is_undone_per_media() {
+    let mut project = Project::default();
+    let [a, b] = [true, false].map(|used| {
+        let mut item = media_item("/a.mp4");
+        item.meta.file.stream_uses = vec![crate::StreamUse {
+            kind: crate::StreamKind::Own,
+            used,
+        }];
+        project.media_pool.insert(item)
+    });
+    let used =
+        |project: &Project| [a, b].map(|id| project.media_pool[id].meta.file.stream_uses[0].used);
+    let mut history = History::default();
+
+    let choice = UseAudioStream::new(vec![a, b], 0, false);
+    history.do_command(&mut project, Box::new(choice));
+    assert_eq!(used(&project), [false, false]);
+    history.undo(&mut project);
+    assert_eq!(used(&project), [true, false]);
+}
