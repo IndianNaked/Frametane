@@ -248,6 +248,129 @@ icons! {
         Dot((12.0, 7.8), 1.4),
         Line(&[(12.0, 11.4), (12.0, 16.8)]),
     ],
+    // Keys of the Stream Deck.
+    Play: [Fill(&[(6.0, 3.5), (20.5, 12.0), (6.0, 20.5)])],
+    Pause: [
+        FillBox((5.5, 4.0), (10.0, 20.0), 1.0),
+        FillBox((14.0, 4.0), (18.5, 20.0), 1.0),
+    ],
+    FastForward: [
+        Fill(&[(3.0, 5.0), (12.0, 12.0), (3.0, 19.0)]),
+        Fill(&[(12.0, 5.0), (21.0, 12.0), (12.0, 19.0)]),
+    ],
+    Left: [Line(&[(15.5, 4.5), (8.0, 12.0), (15.5, 19.5)])],
+    Right: [Line(&[(8.5, 4.5), (16.0, 12.0), (8.5, 19.5)])],
+    ToStart: [
+        Line(&[(5.0, 4.5), (5.0, 19.5)]),
+        Fill(&[(19.5, 4.5), (19.5, 19.5), (8.0, 12.0)]),
+    ],
+    ToEnd: [
+        Line(&[(19.0, 4.5), (19.0, 19.5)]),
+        Fill(&[(4.5, 4.5), (16.0, 12.0), (4.5, 19.5)]),
+    ],
+    Flag: [
+        Line(&[(5.5, 3.0), (5.5, 21.5)]),
+        Fill(&[(6.5, 3.5), (20.0, 8.5), (6.5, 13.5)]),
+    ],
+    MarkIn: [
+        Line(&[(12.0, 3.5), (6.0, 3.5), (6.0, 20.5), (12.0, 20.5)]),
+        Fill(&[(10.5, 8.0), (18.0, 12.0), (10.5, 16.0)]),
+    ],
+    MarkOut: [
+        Line(&[(12.0, 3.5), (18.0, 3.5), (18.0, 20.5), (12.0, 20.5)]),
+        Fill(&[(13.5, 8.0), (13.5, 16.0), (6.0, 12.0)]),
+    ],
+    Speaker: [
+        Loop(&[(3.0, 9.0), (7.0, 9.0), (12.0, 4.5), (12.0, 19.5), (7.0, 15.0), (3.0, 15.0)]),
+        Arc((12.0, 12.0), 4.5, -50.0, 50.0),
+        Arc((12.0, 12.0), 8.5, -50.0, 50.0),
+    ],
+    Muted: [
+        Loop(&[(3.0, 9.0), (7.0, 9.0), (12.0, 4.5), (12.0, 19.5), (7.0, 15.0), (3.0, 15.0)]),
+        Line(&[(15.5, 9.0), (21.5, 15.0)]),
+        Line(&[(21.5, 9.0), (15.5, 15.0)]),
+    ],
+    Hidden: [
+        Loop(&[
+            (2.5, 12.0), (6.5, 7.6), (12.0, 5.8), (17.5, 7.6), (21.5, 12.0), (17.5, 16.4),
+            (12.0, 18.2), (6.5, 16.4),
+        ]),
+        Ring((12.0, 12.0), 2.8),
+        Line(&[(4.5, 20.0), (19.5, 4.0)]),
+    ],
+    Headphones: [
+        Arc((12.0, 13.0), 8.5, 180.0, 360.0),
+        FillBox((2.5, 13.0), (7.0, 20.5), 1.4),
+        FillBox((17.0, 13.0), (21.5, 20.5), 1.4),
+    ],
+    Lock: [
+        FillBox((4.5, 11.0), (19.5, 21.0), 1.8),
+        Arc((12.0, 8.0), 4.6, 180.0, 360.0),
+        Line(&[(7.4, 8.0), (7.4, 11.5)]),
+        Line(&[(16.6, 8.0), (16.6, 11.5)]),
+    ],
+    Split: [
+        Box((2.5, 7.0), (9.5, 17.0), 1.2),
+        Box((14.5, 7.0), (21.5, 17.0), 1.2),
+        Line(&[(12.0, 2.5), (12.0, 21.5)]),
+    ],
+    TrimStart: [
+        Line(&[(6.0, 3.0), (6.0, 21.0)]),
+        FillBox((9.5, 7.0), (21.5, 17.0), 1.2),
+    ],
+    TrimEnd: [
+        Line(&[(18.0, 3.0), (18.0, 21.0)]),
+        FillBox((2.5, 7.0), (14.5, 17.0), 1.2),
+    ],
+    CloseGap: [
+        FillBox((2.5, 6.0), (7.0, 18.0), 1.0),
+        Line(&[(21.0, 12.0), (11.0, 12.0)]),
+        Line(&[(15.0, 7.5), (10.5, 12.0), (15.0, 16.5)]),
+    ],
+    FadeIn: [
+        Fill(&[(3.0, 19.0), (21.0, 5.0), (21.0, 19.0)]),
+    ],
+    FadeOut: [
+        Fill(&[(3.0, 5.0), (21.0, 19.0), (3.0, 19.0)]),
+    ],
+    Dissolve: [
+        Box((3.0, 5.0), (21.0, 19.0), 1.4),
+        Line(&[(3.5, 5.5), (20.5, 18.5)]),
+        Line(&[(3.5, 18.5), (20.5, 5.5)]),
+    ],
+    Blur: [
+        Ring((15.5, 12.0), 5.5),
+        Line(&[(2.5, 8.0), (8.5, 8.0)]),
+        Line(&[(4.5, 12.0), (7.5, 12.0)]),
+        Line(&[(2.5, 16.0), (8.5, 16.0)]),
+    ],
+    Gauge: [
+        Arc((12.0, 13.5), 9.0, 160.0, 380.0),
+        Line(&[(12.0, 13.5), (16.5, 8.5)]),
+        Dot((12.0, 13.5), 2.0),
+    ],
+    Swatch: [Dot((12.0, 12.0), 9.0)],
+    ZoomIn: [
+        Ring((10.5, 10.5), 6.8),
+        Line(&[(15.5, 15.5), (21.0, 21.0)]),
+        Line(&[(7.5, 10.5), (13.5, 10.5)]),
+        Line(&[(10.5, 7.5), (10.5, 13.5)]),
+    ],
+    ZoomOut: [
+        Ring((10.5, 10.5), 6.8),
+        Line(&[(15.5, 15.5), (21.0, 21.0)]),
+        Line(&[(7.5, 10.5), (13.5, 10.5)]),
+    ],
+    Fit: [
+        Line(&[(3.5, 9.0), (3.5, 4.0), (8.5, 4.0)]),
+        Line(&[(15.5, 4.0), (20.5, 4.0), (20.5, 9.0)]),
+        Line(&[(20.5, 15.0), (20.5, 20.0), (15.5, 20.0)]),
+        Line(&[(8.5, 20.0), (3.5, 20.0), (3.5, 15.0)]),
+    ],
+    Screen: [
+        Box((2.5, 4.0), (21.5, 16.5), 1.6),
+        Line(&[(8.0, 20.5), (16.0, 20.5)]),
+    ],
     // Small controls.
     Up: [Line(&[(5.0, 15.5), (12.0, 8.5), (19.0, 15.5)])],
     Down: [Line(&[(5.0, 8.5), (12.0, 15.5), (19.0, 8.5)])],
@@ -304,6 +427,49 @@ icons! {
         FillBox((6.0, 4.0), (10.0, 17.0), 0.8),
         FillBox((14.0, 10.0), (18.0, 17.0), 0.8),
     ],
+}
+
+/// The icon as the content of an SVG of the size of the grid.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn svg(icon: Icon, color: &str) -> String {
+    let points = |points: &[P]| -> String {
+        let pairs: Vec<String> = points.iter().map(|(x, y)| format!("{x},{y}")).collect();
+        pairs.join(" ")
+    };
+    let stroke = format!(
+        r#"fill="none" stroke="{color}" stroke-width="{LINE}" stroke-linecap="round" stroke-linejoin="round""#
+    );
+    let shape = |part: &Part| match *part {
+        Line(line) => format!(r#"<polyline points="{}" {stroke}/>"#, points(line)),
+        Loop(line) => format!(r#"<polygon points="{}" {stroke}/>"#, points(line)),
+        Fill(corners) => format!(r#"<polygon points="{}" fill="{color}"/>"#, points(corners)),
+        Ring((x, y), r) => format!(r#"<circle cx="{x}" cy="{y}" r="{r}" {stroke}/>"#),
+        Dot((x, y), r) => format!(r#"<circle cx="{x}" cy="{y}" r="{r}" fill="{color}"/>"#),
+        Arc((x, y), r, from, to) => {
+            let at = |degrees: f32| {
+                let (sin, cos) = degrees.to_radians().sin_cos();
+                format!("{:.3} {:.3}", x + r * cos, y + r * sin)
+            };
+            let large = u8::from((to - from).abs() > 180.0);
+            format!(
+                r#"<path d="M{} A{r} {r} 0 {large} 1 {}" {stroke}/>"#,
+                at(from),
+                at(to)
+            )
+        }
+        Box(min, max, r) | FillBox(min, max, r) => {
+            let (width, height) = (max.0 - min.0, max.1 - min.1);
+            let paint = match part {
+                Box(..) => stroke.clone(),
+                _ => format!(r#"fill="{color}""#),
+            };
+            format!(
+                r#"<rect x="{}" y="{}" width="{width}" height="{height}" rx="{r}" {paint}/>"#,
+                min.0, min.1
+            )
+        }
+    };
+    icon.parts().iter().map(shape).collect()
 }
 
 pub(crate) fn paint(painter: &Painter, icon: Icon, center: Pos2, size: f32, color: Color32) {

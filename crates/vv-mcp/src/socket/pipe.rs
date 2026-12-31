@@ -122,7 +122,7 @@ impl Drop for PrivateDescriptor {
 }
 
 /// Always has one instance of the pipe waiting, so that a client finds it.
-pub(super) struct PipeListener {
+pub(crate) struct PipeListener {
     path: PathBuf,
     descriptor: PrivateDescriptor,
     waiting: NamedPipeServer,
@@ -130,7 +130,7 @@ pub(super) struct PipeListener {
 
 impl PipeListener {
     /// Inside a tokio runtime.
-    pub(super) fn bind(path: &Path) -> std::io::Result<Self> {
+    pub(crate) fn bind(path: &Path) -> std::io::Result<Self> {
         let descriptor = PrivateDescriptor::new()?;
         let waiting = instance(path, &descriptor, true)?;
         Ok(Self {
@@ -140,7 +140,7 @@ impl PipeListener {
         })
     }
 
-    pub(super) async fn accept(&mut self) -> std::io::Result<NamedPipeServer> {
+    pub(crate) async fn accept(&mut self) -> std::io::Result<NamedPipeServer> {
         self.waiting.connect().await?;
         let next = instance(&self.path, &self.descriptor, false)?;
         Ok(std::mem::replace(&mut self.waiting, next))

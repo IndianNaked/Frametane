@@ -12,6 +12,8 @@ use crate::McpHandle;
 #[path = "socket/pipe.rs"]
 mod pipe;
 #[cfg(windows)]
+pub(crate) use pipe::PipeListener;
+#[cfg(windows)]
 pub use pipe::{bridge_stdio, socket_dir};
 
 /// Where the editors put their sockets, one per process.
@@ -170,7 +172,7 @@ fn restrict(path: &Path, mode: u32) -> std::io::Result<()> {
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
 }
 
-async fn accept_or_stop<T>(
+pub(crate) async fn accept_or_stop<T>(
     mut next: impl AsyncFnMut() -> std::io::Result<T>,
     stop: &mut tokio::sync::oneshot::Receiver<()>,
 ) -> Option<T> {

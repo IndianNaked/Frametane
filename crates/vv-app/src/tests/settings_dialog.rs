@@ -3,6 +3,8 @@ use super::*;
 fn dialog() -> SettingsDialog {
     SettingsDialog {
         mcp_forced: false,
+        #[cfg(windows)]
+        stream_deck: StreamDeckPart::default(),
         section: Section::Cache,
         shortcuts: ShortcutsPage::default(),
         confirm_remove: None,

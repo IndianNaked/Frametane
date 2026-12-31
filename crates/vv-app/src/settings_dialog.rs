@@ -2,6 +2,8 @@
 
 use std::borrow::Cow;
 use std::path::PathBuf;
+#[cfg(windows)]
+use std::time::{Duration, Instant};
 
 use vv_media::audio_file::AudioFileFormat;
 use vv_media::proxy::ProxyQuality;
@@ -13,6 +15,8 @@ use crate::langpacks::{Langpacks, PARAKEET};
 use crate::properties_panel::preview_combo;
 use crate::settings::Settings;
 use crate::shortcuts_page::ShortcutsPage;
+#[cfg(windows)]
+use crate::stream_deck_plugin::{self, Status};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
@@ -59,6 +63,8 @@ enum ClearTarget {
 pub struct SettingsDialog {
     /// MCP is on for this run whatever the setting (`--mcp`).
     pub mcp_forced: bool,
+    #[cfg(windows)]
+    stream_deck: StreamDeckPart,
     section: Section,
     shortcuts: ShortcutsPage,
     /// The language whose removal waits for a second click.
@@ -91,6 +97,8 @@ impl SettingsDialog {
     pub fn new(section: Section) -> Self {
         Self {
             mcp_forced: false,
+            #[cfg(windows)]
+            stream_deck: StreamDeckPart::default(),
             section,
             shortcuts: ShortcutsPage::default(),
             confirm_remove: None,
@@ -152,6 +160,8 @@ impl SettingsDialog {
                         }
                         Section::Integrations => {
                             response.changed |= integrations_section(ui, settings, self.mcp_forced);
+                            #[cfg(windows)]
+                            self.stream_deck.show(ui);
                         }
                         Section::Transcript => {
                             self.transcript_section(ui, langpacks);
@@ -683,6 +693,54 @@ fn recording_section(
         pick |= ui.button(t!("settings.recording_dir_choose")).clicked();
     });
     (changed, pick)
+}
+
+/// The plugin for the Stream Deck app.
+#[cfg(windows)]
+#[derive(Default)]
+struct StreamDeckPart {
+    status: Option<(Status, Instant)>,
+    error: Option<String>,
+}
+
+#[cfg(windows)]
+impl StreamDeckPart {
+    fn show(&mut self, ui: &mut egui::Ui) {
+        // The Stream Deck app installs it on its own time.
+        const LOOK_EVERY: Duration = Duration::from_secs(1);
+        let (status, _) = *match &mut self.status {
+            Some(known) if known.1.elapsed() < LOOK_EVERY => known,
+            status => status.insert((stream_deck_plugin::status(), Instant::now())),
+        };
+        ui.ctx().request_repaint_after(LOOK_EVERY);
+
+        ui.add_space(16.0);
+        ui.heading(t!("settings.stream_deck"));
+        ui.label(t!("settings.stream_deck_intro"));
+        ui.add_space(4.0);
+        let (note, button) = match status {
+            Status::NoStreamDeck => (t!("settings.stream_deck_missing"), None),
+            Status::NotInstalled => (
+                t!("settings.stream_deck_not_installed"),
+                Some(t!("settings.stream_deck_install")),
+            ),
+            Status::Outdated => (
+                t!("settings.stream_deck_outdated"),
+                Some(t!("settings.stream_deck_update")),
+            ),
+            Status::Installed => (t!("settings.stream_deck_installed"), None),
+        };
+        ui.label(egui::RichText::new(note).weak());
+        if let Some(button) = button
+            && ui.button(button).clicked()
+        {
+            self.error = stream_deck_plugin::install().err();
+        }
+        if let Some(error) = &self.error {
+            let text = t!("settings.stream_deck_failed", error = error);
+            ui.label(egui::RichText::new(text).color(ui.visuals().error_fg_color));
+        }
+    }
 }
 
 fn integrations_section(ui: &mut egui::Ui, settings: &mut Settings, forced: bool) -> bool {

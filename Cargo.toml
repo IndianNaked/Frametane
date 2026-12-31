@@ -12,6 +12,7 @@ members = [
     "crates/vv-vad",
     "crates/vv-transcribe",
     "crates/vv-mcp",
+    "crates/vv-streamdeck",
     "crates/vv-app",
 ]
 

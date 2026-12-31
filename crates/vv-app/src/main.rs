@@ -58,6 +58,8 @@ mod shortcuts_page;
 mod silence_dialog;
 mod slip_viewer;
 mod speed_dialog;
+mod stream_deck;
+mod stream_deck_plugin;
 mod theme;
 mod thumbnail_worker;
 mod timeline_audio;
@@ -443,6 +445,7 @@ struct VenturiApp {
     scrub_audio: bool,
 
     arrow_hold: Option<ArrowHold>,
+    stream_deck: Option<stream_deck::StreamDeck>,
 
     /// Snapping: in drags the clips snap to the nearby edges.
     snapping_enabled: bool,
@@ -631,6 +634,7 @@ impl Default for VenturiApp {
             selection_follows_playhead: true,
             scrub_audio: true,
             arrow_hold: None,
+            stream_deck: None,
             snapping_enabled: true,
             show_transform_overlay: true,
             overlay_drag: None,
@@ -4494,6 +4498,7 @@ impl eframe::App for VenturiApp {
         self.mcp_checkout();
         self.frame_ui(ui, frame);
         self.save_if_requested();
+        self.publish_to_stream_deck(ui.ctx());
         self.mcp_checkin(&ui.ctx().clone());
     }
 
@@ -5719,6 +5724,7 @@ fn main() -> eframe::Result<()> {
                 app.open_project_manager();
             }
             app.apply_mcp_setting(&cc.egui_ctx);
+            app.serve_stream_deck(&cc.egui_ctx);
             Ok(Box::new(app))
         }),
     );

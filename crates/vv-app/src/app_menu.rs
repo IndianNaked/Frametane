@@ -44,27 +44,33 @@ impl VenturiApp {
         let mut open_compound = false;
         let mut exit_compound = false;
         let mut commands: Vec<Action> = Vec::new();
+        let deck = self.stream_deck_presses(ui.ctx());
         ui.input(|i| {
             arrow_input.1 = i.time;
             if capturing_shortcut || menu_open {
                 return;
             }
             // Keep plain keys available for typing, including remapped save shortcuts.
-            if !typing || i.modifiers.command {
-                if keymap.pressed(Action::SaveProject, i) {
-                    self.save_requested = true;
-                }
-                if keymap.pressed(Action::SaveProjectAs, i) {
-                    self.save_project_as();
-                }
+            let saves = |action| {
+                deck.pressed.contains(&action)
+                    || ((!typing || i.modifiers.command) && keymap.pressed(action, i))
+            };
+            if saves(Action::SaveProject) {
+                self.save_requested = true;
             }
-            if typing {
+            if saves(Action::SaveProjectAs) {
+                self.save_project_as();
+            }
+            if typing && deck.down.is_empty() {
                 return;
             }
-            let pressed = |action| keymap.pressed(action, i);
+            let pressed =
+                |action| deck.pressed.contains(&action) || (!typing && keymap.pressed(action, i));
+            let down = |action| deck.down.contains(&action) || (!typing && keymap.down(action, i));
             // An action bound later to the same keys wins over the preset, a
             // default added by a new version does not.
-            if let Some(id) = self.library.preset_pressed(i)
+            if !typing
+                && let Some(id) = self.library.preset_pressed(i)
                 && !Action::ALL
                     .iter()
                     .any(|&action| pressed(action) && !keymap.is_default(action))
@@ -73,12 +79,14 @@ impl VenturiApp {
                 return;
             }
             if !transcript_text {
-                let commanded = |&action: &Action| keymap.commanded(action, i);
+                let commanded = |&action: &Action| {
+                    deck.pressed.contains(&action) || (!typing && keymap.commanded(action, i))
+                };
                 commands.extend(Action::ALL.iter().copied().filter(commanded));
             }
             arrow_input.0 = match (
-                keymap.down(Action::StepBackward, i) && !transcript_text,
-                keymap.down(Action::StepForward, i) && !transcript_text,
+                down(Action::StepBackward) && !transcript_text,
+                down(Action::StepForward) && !transcript_text,
             ) {
                 (true, false) => Some(-1),
                 (false, true) => Some(1),
@@ -232,11 +240,10 @@ impl VenturiApp {
             } else if pressed(Action::FullscreenViewer) {
                 set_fullscreen = Some(!self.viewer_fullscreen);
             }
-            if self.viewer_fullscreen && i.key_pressed(egui::Key::Escape) {
+            let escape = !typing && i.key_pressed(egui::Key::Escape);
+            if self.viewer_fullscreen && escape {
                 set_fullscreen = Some(false);
-            } else if i.key_pressed(egui::Key::Escape)
-                && self.timeline_state.tool == timeline_ui::TimelineTool::Razor
-            {
+            } else if escape && self.timeline_state.tool == timeline_ui::TimelineTool::Razor {
                 self.timeline_state.tool = timeline_ui::TimelineTool::Select;
             }
         });

@@ -2,6 +2,8 @@
 //! `vv_session::Session` owned by a host (headless, or the GUI); the MCP
 //! transport only sends it `ToolCall`s through a `McpHandle`.
 
+#[cfg(windows)]
+mod deck;
 mod dispatch;
 mod edit_tools;
 mod host;
@@ -14,6 +16,8 @@ mod socket;
 mod stdout_guard;
 mod tools;
 
+#[cfg(windows)]
+pub use deck::{DeckServer, FromDeck};
 pub use dispatch::{Dispatch, Pending, SessionStep, dispatch};
 pub use host::{
     Disconnected, McpHandle, McpInbox, McpRequest, PendingCalls, Reply, channel, run_headless,

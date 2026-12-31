@@ -33,6 +33,33 @@ settings.recording_dir_choose:
 settings.section_integrations:
   en: Integrations
   it: Integrazioni
+settings.stream_deck:
+  en: "Stream Deck"
+  it: "Stream Deck"
+settings.stream_deck_intro:
+  en: "Puts every command on the keys of an Elgato Stream Deck, without key presses. Commands that turn on and off light their key while they are on."
+  it: "Porta ogni comando sui tasti di uno Stream Deck Elgato, senza simulare la tastiera. I comandi che si attivano e disattivano illuminano il loro tasto quando sono attivi."
+settings.stream_deck_missing:
+  en: "Needs the Stream Deck app, which was not found on this computer."
+  it: "Serve l'app Stream Deck, che non è stata trovata su questo computer."
+settings.stream_deck_not_installed:
+  en: "The Stream Deck app asks you to confirm. Then drag commands from its Frametane group onto the keys."
+  it: "L'app Stream Deck chiede conferma. Poi trascina i comandi dal suo gruppo Frametane sui tasti."
+settings.stream_deck_outdated:
+  en: "The plugin is from another build and may lack some commands. Your keys stay as they are."
+  it: "Il plugin è di un'altra build e può mancare di alcuni comandi. I tuoi tasti restano come sono."
+settings.stream_deck_installed:
+  en: "Installed. In the Stream Deck app, drag commands from the Frametane group onto the keys."
+  it: "Installato. Nell'app Stream Deck, trascina i comandi dal gruppo Frametane sui tasti."
+settings.stream_deck_install:
+  en: "Install the plugin"
+  it: "Installa il plugin"
+settings.stream_deck_update:
+  en: "Update the plugin"
+  it: "Aggiorna il plugin"
+settings.stream_deck_failed:
+  en: "The plugin could not be installed: %{error}"
+  it: "Non è stato possibile installare il plugin: %{error}"
 settings.section_transcript:
   en: Transcript
   it: Trascrizione

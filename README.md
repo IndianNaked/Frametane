@@ -79,6 +79,8 @@ the part that has to be perfect.
 - **A key for everything.** A razor tool, ripple trims, gap closing, nudges and about 180
   other commands, each with as many keys or mouse side buttons as you like:
   search them by name or by key in Settings > Keyboard shortcuts.
+- **Stream Deck keys.** Every command as a native Stream Deck action that lights
+  up while it is on: see [docs/STREAM_DECK.md](docs/STREAM_DECK.md).
 - **A library shared by all projects.** Media and compound clips you reuse
   everywhere, and property presets (a 2x punch-in with its easing, a drop
   shadow, a voice level) applied with a drag or a shortcut, timed from the
