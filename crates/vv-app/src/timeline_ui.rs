@@ -44,7 +44,7 @@ const PANE_SCROLLBAR_WIDTH: f32 = 8.0;
 const HSCROLLBAR_HEIGHT: f32 = 14.0;
 
 /// (track, id): the id is a global counter, the track serves to find it.
-type ClipKey = (usize, ClipId);
+pub(crate) type ClipKey = (usize, ClipId);
 
 /// What the properties panel shows when a transition is selected
 /// instead of a clip — an alternative to `TimelineState::selected`.
@@ -154,6 +154,7 @@ pub struct TimelineState {
     pub speed_dialog_requested: Option<Vec<ClipKey>>,
     /// "Remove Silences…" asked for these clips: handled by the app.
     pub silence_dialog_requested: Option<Vec<ClipKey>>,
+    pub normalize_requested: Option<Vec<ClipKey>>,
     /// Timeline ranges the open silence dialog would remove, painted red.
     pub silence_preview: Vec<(FrameIdx, FrameIdx)>,
     /// "Show in Media Pool" asked for this media: handled by the app.
@@ -474,6 +475,7 @@ impl Default for TimelineState {
             retime_controls: BTreeSet::new(),
             speed_dialog_requested: None,
             silence_dialog_requested: None,
+            normalize_requested: None,
             silence_preview: Vec::new(),
             reveal_in_pool_requested: None,
             marker_drag: None,
@@ -3994,6 +3996,24 @@ pub fn show_timeline(
                                 .clicked()
                             {
                                 state.silence_dialog_requested = Some(targets());
+                                ui.close();
+                            }
+                            if ui
+                                .add_enabled(
+                                    has_audio,
+                                    egui::Button::new(t!("timeline.normalize_volume")),
+                                )
+                                .clicked()
+                            {
+                                // Not `targets()`: one selected track of a recording
+                                // must not bring the others in.
+                                state.normalize_requested =
+                                    Some(if state.selected.contains(&key) {
+                                        state.selected.iter().copied().collect()
+                                    } else {
+                                        targets()
+                                    });
+                                ui.ctx().request_repaint();
                                 ui.close();
                             }
                         }

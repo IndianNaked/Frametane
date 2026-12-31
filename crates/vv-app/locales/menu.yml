@@ -60,6 +60,10 @@ menu.export_hint:
   en: "Exports the timeline between in and out (I/O keys) to an MP4 file (H.264 + AAC)"
   it: "Esporta la timeline tra in e out (tasti I/O) in un file MP4 (H.264 + AAC)"
 
+menu.youtube:
+  en: "Upload to YouTube..."
+  it: "Carica su YouTube..."
+
 menu.export_otio:
   en: "Export OTIO..."
   it: "Esporta OTIO..."

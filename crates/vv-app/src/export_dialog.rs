@@ -33,6 +33,8 @@ pub enum ExportDialogAction {
 }
 
 pub struct ExportDialog {
+    /// Asks for the YouTube window with the export.
+    pub upload: bool,
     settings: ExportSettings,
     remembered_custom_size: Option<(u32, u32)>,
     path_text: String,
@@ -57,6 +59,7 @@ pub struct ExportDialog {
 impl ExportDialog {
     pub fn new(settings: ExportSettings, gpu_decoders: Vec<HwDevice>) -> Self {
         Self {
+            upload: false,
             path_text: settings.output_path.display().to_string(),
             audio_settings: settings.audio.clone().unwrap_or_default(),
             decoder: match settings.hw_decode.first() {
@@ -136,6 +139,9 @@ impl ExportDialog {
                 self.video_section(ui, info);
                 ui.separator();
                 self.audio_section(ui, info);
+                ui.separator();
+                ui.checkbox(&mut self.upload, t!("export.upload"))
+                    .on_hover_text(t!("export.upload_hint"));
                 ui.separator();
                 action = self.buttons(ui, info);
             });

@@ -181,6 +181,9 @@ impl VenturiApp {
             VolumeUp => self.set_volume(|db| db + VOLUME_STEP),
             VolumeDown => self.set_volume(|db| db - VOLUME_STEP),
             VolumeReset => self.set_volume(|_| 0.0),
+            NormalizeVolume => {
+                self.timeline_state.normalize_requested = self.selected_media();
+            }
 
             ColorNone => self.color_clips(None),
             ColorRed => self.color_clips(Some(ClipColor::Red)),

@@ -132,3 +132,42 @@ fn a_delayed_otio_event_after_undo_does_not_open_its_timeline() {
     });
     assert_eq!(app.timeline_id, None);
 }
+
+#[test]
+fn the_folder_opens_from_the_export_window_unless_it_failed() {
+    let texts = |progress: export::ExportProgress| {
+        let mut app = VenturiApp::default();
+        app.export = Some(ExportUiState {
+            job: 1,
+            progress: Arc::new(Mutex::new(progress)),
+        });
+        let ctx = egui::Context::default();
+        let mut found = Vec::new();
+        // The first frame only measures the window.
+        for _ in 0..2 {
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                app.show_export_progress(ui);
+            });
+            output.textures_delta.clear();
+            found.clear();
+            for shape in &output.shapes {
+                text_rects(&shape.shape, &mut found);
+            }
+        }
+        found.into_iter().map(|(text, _)| text).collect::<Vec<_>>()
+    };
+    let button = t!("export.open_folder").into_owned();
+    for (done, error, shown) in [
+        (false, None, true),
+        (true, None, true),
+        (true, Some(export::ExportError::Cancelled), false),
+    ] {
+        let progress = export::ExportProgress {
+            done,
+            error,
+            output_path: "C:/videos/clip.mp4".into(),
+            ..Default::default()
+        };
+        assert_eq!(texts(progress).contains(&button), shown);
+    }
+}

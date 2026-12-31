@@ -160,6 +160,7 @@ actions! {
         VolumeUp "volume_up" [],
         VolumeDown "volume_down" [],
         VolumeReset "volume_reset" [],
+        NormalizeVolume "normalize_volume" [],
     }
     Colors {
         ColorNone "color_none" [],

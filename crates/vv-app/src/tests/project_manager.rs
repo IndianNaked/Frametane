@@ -206,3 +206,19 @@ fn dates_are_those_of_the_calendar() {
     assert_eq!(at(11_016), "2000-02-29");
     assert_eq!(at(20_816), "2026-12-29");
 }
+
+#[cfg(windows)]
+#[test]
+fn explorer_selects_the_file_or_opens_its_folder() {
+    let file = std::env::current_exe().unwrap();
+    let slashes = file.display().to_string().replace('\\', "/");
+    assert_eq!(
+        explorer_argument(Path::new(&slashes)),
+        format!("/select,\"{}\"", file.display())
+    );
+    let folder = file.parent().unwrap();
+    assert_eq!(
+        explorer_argument(&folder.join("not yet.mp4")),
+        format!("\"{}\"", folder.display())
+    );
+}

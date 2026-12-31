@@ -1,0 +1,381 @@
+_version: 2
+
+youtube.title:
+  en: "Upload to YouTube"
+  it: "Carica su YouTube"
+
+youtube.upload_export:
+  en: "Upload to YouTube"
+  it: "Carica su YouTube"
+
+youtube.setup_intro:
+  en: "Connect your channel. Google gives every person a free key of their own for this. You make it once, it takes about two minutes, and only your account can use it."
+  it: "Collega il tuo canale. Google dà a ogni persona una propria chiave gratuita. Si crea una volta sola, in circa due minuti, e solo il tuo account può usarla."
+
+youtube.setup_key:
+  en: "Make your key"
+  it: "Crea la tua chiave"
+
+youtube.setup_key_hint:
+  en: "Sign in with the Google account of your channel, choose the application type 'Desktop app', then download the JSON file."
+  it: "Accedi con l'account Google del tuo canale, scegli il tipo di applicazione 'App desktop', poi scarica il file JSON."
+
+youtube.setup_api:
+  en: "Turn on uploads for it"
+  it: "Attiva i caricamenti"
+
+youtube.setup_api_hint:
+  en: "Check that the project you just made is selected at the top, then press 'Enable'."
+  it: "Controlla che in alto sia selezionato il progetto appena creato, poi premi 'Abilita'."
+
+youtube.setup_file:
+  en: "Choose the downloaded file..."
+  it: "Scegli il file scaricato..."
+
+youtube.setup_paste:
+  en: "Or paste the key"
+  it: "Oppure incolla la chiave"
+
+youtube.client_id:
+  en: "Client ID"
+  it: "ID client"
+
+youtube.client_secret:
+  en: "Client secret"
+  it: "Segreto client"
+
+youtube.setup_save:
+  en: "Save"
+  it: "Salva"
+
+youtube.setup_safe:
+  en: "The key and the sign-in stay on this computer, locked to your user account."
+  it: "La chiave e l'accesso restano su questo computer, legati al tuo utente."
+
+youtube.wrong_key_file:
+  en: "This is not a key for a desktop app. In step 1, choose the application type 'Desktop app' and download its JSON file."
+  it: "Non è la chiave di un'app desktop. Al passo 1 scegli il tipo 'App desktop' e scarica il suo file JSON."
+
+youtube.sign_in_intro:
+  en: "Your browser opens for the sign-in. Frametane never sees your password."
+  it: "L'accesso si apre nel browser. Frametane non vede mai la tua password."
+
+youtube.sign_in:
+  en: "Sign in with Google"
+  it: "Accedi con Google"
+
+youtube.signing_in:
+  en: "Finish signing in in your browser..."
+  it: "Completa l'accesso nel browser..."
+
+youtube.copy_link:
+  en: "Copy the link"
+  it: "Copia il link"
+
+youtube.other_key:
+  en: "Use another key"
+  it: "Usa un'altra chiave"
+
+youtube.sign_in_stopped:
+  en: "The sign-in was not finished."
+  it: "L'accesso non è stato completato."
+
+youtube.sign_in_again:
+  en: "Google ended the sign-in. Sign out, then sign in again."
+  it: "Google ha chiuso l'accesso. Esci e accedi di nuovo."
+
+youtube.not_allowed:
+  en: "Frametane was not allowed to upload. Sign in again and tick every box Google shows."
+  it: "Frametane non ha avuto il permesso di caricare. Accedi di nuovo e seleziona tutte le caselle mostrate da Google."
+
+youtube.no_channel:
+  en: "This Google account has no YouTube channel yet."
+  it: "Questo account Google non ha ancora un canale YouTube."
+
+youtube.page_done:
+  en: "You are signed in. You can close this page and go back to Frametane."
+  it: "Accesso eseguito. Puoi chiudere questa pagina e tornare a Frametane."
+
+youtube.page_failed:
+  en: "The sign-in did not work. Go back to Frametane to try again."
+  it: "L'accesso non è riuscito. Torna a Frametane per riprovare."
+
+youtube.channel:
+  en: "Channel:"
+  it: "Canale:"
+
+youtube.sign_out:
+  en: "Sign out"
+  it: "Esci"
+
+youtube.file:
+  en: "Video:"
+  it: "Video:"
+
+youtube.file_exporting:
+  en: "the export in progress"
+  it: "l'esportazione in corso"
+
+youtube.video_title:
+  en: "Title"
+  it: "Titolo"
+
+youtube.description:
+  en: "Description"
+  it: "Descrizione"
+
+youtube.tags:
+  en: "Tags"
+  it: "Tag"
+
+youtube.tags_hint:
+  en: "separated by commas"
+  it: "separati da virgole"
+
+youtube.category:
+  en: "Category"
+  it: "Categoria"
+
+youtube.thumbnail:
+  en: "Thumbnail"
+  it: "Miniatura"
+
+youtube.thumbnail_auto:
+  en: "Chosen by YouTube"
+  it: "Scelta da YouTube"
+
+youtube.thumbnail_too_big:
+  en: "The thumbnail must be under 50 MB."
+  it: "La miniatura deve essere sotto i 50 MB."
+
+youtube.thumbnail_failed:
+  en: "The video is up, but the thumbnail was refused: %{error}"
+  it: "Il video è caricato, ma la miniatura è stata rifiutata: %{error}"
+
+youtube.remove:
+  en: "Remove"
+  it: "Rimuovi"
+
+youtube.visibility:
+  en: "Visibility"
+  it: "Visibilità"
+
+youtube.public:
+  en: "Public"
+  it: "Pubblico"
+
+youtube.unlisted:
+  en: "Unlisted"
+  it: "Non in elenco"
+
+youtube.private:
+  en: "Private"
+  it: "Privato"
+
+youtube.scheduled:
+  en: "Schedule"
+  it: "Programmato"
+
+youtube.local_time:
+  en: "your local time"
+  it: "ora locale"
+
+youtube.months:
+  en: "January February March April May June July August September October November December"
+  it: "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre"
+
+youtube.days:
+  en: "Sun Mon Tue Wed Thu Fri Sat"
+  it: "dom lun mar mer gio ven sab"
+
+youtube.notify:
+  en: "Notify subscribers"
+  it: "Avvisa gli iscritti"
+
+youtube.for_kids:
+  en: "Made for kids"
+  it: "Destinato ai bambini"
+
+youtube.paid:
+  en: "Contains paid promotion"
+  it: "Contiene promozioni a pagamento"
+
+youtube.altered:
+  en: "Contains altered or AI-made content"
+  it: "Contiene contenuti alterati o creati con l'IA"
+
+youtube.altered_hint:
+  en: "Realistic scenes that did not happen. Cuts, effects and game footage do not count."
+  it: "Scene realistiche mai avvenute. Tagli, effetti e filmati di gioco non contano."
+
+youtube.upload:
+  en: "Upload"
+  it: "Carica"
+
+youtube.upload_and_schedule:
+  en: "Upload and schedule"
+  it: "Carica e programma"
+
+youtube.upload_after_export:
+  en: "Upload when the export finishes"
+  it: "Carica al termine dell'esportazione"
+
+youtube.armed:
+  en: "Uploads as soon as the export finishes."
+  it: "Il caricamento parte al termine dell'esportazione."
+
+youtube.edit_again:
+  en: "Change the details"
+  it: "Modifica i dettagli"
+
+youtube.export_failed:
+  en: "The export did not finish, so nothing was uploaded."
+  it: "L'esportazione non è terminata, quindi non è stato caricato nulla."
+
+youtube.uploading_hint:
+  en: "You can close this window and keep editing."
+  it: "Puoi chiudere questa finestra e continuare a montare."
+
+youtube.reconnecting:
+  en: "The connection was lost. Trying again..."
+  it: "Connessione persa. Nuovo tentativo..."
+
+youtube.cancel_upload:
+  en: "Cancel the upload"
+  it: "Annulla il caricamento"
+
+youtube.cancelled:
+  en: "The upload was cancelled."
+  it: "Il caricamento è stato annullato."
+
+youtube.done:
+  en: "Uploaded. YouTube may still be processing it."
+  it: "Caricato. YouTube potrebbe essere ancora in elaborazione."
+
+youtube.done_scheduled:
+  en: "Uploaded. It goes public on %{date} at %{time}."
+  it: "Caricato. Diventa pubblico %{date} alle %{time}."
+
+youtube.copy_video_link:
+  en: "Copy the link"
+  it: "Copia il link"
+
+youtube.open_studio:
+  en: "Open in YouTube Studio"
+  it: "Apri in YouTube Studio"
+
+youtube.another:
+  en: "Upload another"
+  it: "Carica un altro video"
+
+youtube.quit_question:
+  en: "An upload is in progress. Closing Frametane stops it."
+  it: "È in corso un caricamento. Chiudendo Frametane si interrompe."
+
+youtube.keep_uploading:
+  en: "Keep uploading"
+  it: "Continua il caricamento"
+
+youtube.quit_anyway:
+  en: "Close anyway"
+  it: "Chiudi comunque"
+
+youtube.agree:
+  en: "By uploading you agree to the"
+  it: "Caricando accetti i"
+
+youtube.terms:
+  en: "YouTube Terms of Service"
+  it: "Termini di servizio di YouTube"
+
+youtube.privacy:
+  en: "Google Privacy Policy"
+  it: "Norme sulla privacy di Google"
+
+youtube.error_no_title:
+  en: "Give the video a title."
+  it: "Dai un titolo al video."
+
+youtube.error_long_title:
+  en: "The title can have %{max} characters at most."
+  it: "Il titolo può avere al massimo %{max} caratteri."
+
+youtube.error_long_description:
+  en: "The description is over YouTube's %{max} byte limit."
+  it: "La descrizione supera il limite di YouTube di %{max} byte."
+
+youtube.error_brackets:
+  en: "YouTube does not accept < and > in the title or the description."
+  it: "YouTube non accetta < e > nel titolo o nella descrizione."
+
+youtube.error_long_tags:
+  en: "The tags can have %{max} characters at most, all together."
+  it: "I tag possono avere al massimo %{max} caratteri in tutto."
+
+youtube.error_no_file:
+  en: "Choose the video to upload."
+  it: "Scegli il video da caricare."
+
+youtube.error_past:
+  en: "Choose a time that is still to come."
+  it: "Scegli un orario futuro."
+
+youtube.category_gaming:
+  en: "Gaming"
+  it: "Giochi"
+
+youtube.category_entertainment:
+  en: "Entertainment"
+  it: "Intrattenimento"
+
+youtube.category_comedy:
+  en: "Comedy"
+  it: "Umorismo"
+
+youtube.category_people:
+  en: "People & Blogs"
+  it: "Persone e blog"
+
+youtube.category_film:
+  en: "Film & Animation"
+  it: "Film e animazione"
+
+youtube.category_music:
+  en: "Music"
+  it: "Musica"
+
+youtube.category_sports:
+  en: "Sports"
+  it: "Sport"
+
+youtube.category_science:
+  en: "Science & Technology"
+  it: "Scienze e tecnologie"
+
+youtube.category_howto:
+  en: "Howto & Style"
+  it: "Fai da te e stile"
+
+youtube.category_education:
+  en: "Education"
+  it: "Istruzione"
+
+youtube.category_news:
+  en: "News & Politics"
+  it: "Notizie e politica"
+
+youtube.category_cars:
+  en: "Autos & Vehicles"
+  it: "Auto e motori"
+
+youtube.category_pets:
+  en: "Pets & Animals"
+  it: "Animali"
+
+youtube.category_travel:
+  en: "Travel & Events"
+  it: "Viaggi ed eventi"
+
+youtube.category_nonprofits:
+  en: "Nonprofits & Activism"
+  it: "Non profit e attivismo"

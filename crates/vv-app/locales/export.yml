@@ -44,6 +44,18 @@ export.browse:
   en: "Browse..."
   it: "Sfoglia..."
 
+export.open_folder:
+  en: "Open folder"
+  it: "Apri cartella"
+
+export.upload:
+  en: "Upload to YouTube when it finishes"
+  it: "Carica su YouTube al termine"
+
+export.upload_hint:
+  en: "Opens the YouTube window, to fill in the title and the rest while the video exports."
+  it: "Apre la finestra di YouTube, per compilare il titolo e il resto durante l'esportazione."
+
 export.overwrite_warning:
   en: "The file already exists and will be overwritten."
   it: "Il file esiste già e verrà sovrascritto."

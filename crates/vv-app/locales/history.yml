@@ -56,6 +56,10 @@ history.freeze_frame:
   en: "Freeze frame"
   it: "Fermo immagine"
 
+history.normalize_volume:
+  en: "Normalize volume"
+  it: "Normalizza volume"
+
 history.remove_silences:
   en: "Remove silences"
   it: "Rimuovi silenzi"

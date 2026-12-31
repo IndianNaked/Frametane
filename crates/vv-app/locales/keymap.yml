@@ -246,6 +246,9 @@ action.volume_down:
 action.volume_reset:
   en: "Volume 0 dB"
   it: "Volume 0 dB"
+action.normalize_volume:
+  en: "Normalize volume"
+  it: "Normalizza volume"
 action_category.colors:
   en: "Clip colors"
   it: "Colori delle clip"

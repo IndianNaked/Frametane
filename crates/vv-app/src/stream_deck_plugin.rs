@@ -254,7 +254,7 @@ fn icon(category: Category, action: Action) -> Icon {
         MuteV1 | MuteV2 | MuteV3 | MuteV4 => Icon::Hidden,
         SoloTracks | SoloA1 | SoloA2 | SoloA3 | SoloA4 => Icon::Headphones,
         LockV1 | LockV2 | LockV3 | LockV4 | LockA1 | LockA2 | LockA3 | LockA4 => Icon::Lock,
-        VolumeUp | VolumeDown | VolumeReset => Icon::Speaker,
+        VolumeUp | VolumeDown | VolumeReset | NormalizeVolume => Icon::Speaker,
 
         StepBackward | Back5Frames | Back1Second | Back5Seconds | NudgeLeft | NudgeLeft10
         | SelectPreviousClip | SelectToPlayhead => Icon::Left,
@@ -410,6 +410,7 @@ fn short_title(action: Action) -> Option<&'static str> {
         VolumeUp => "Volume\n+1 dB",
         VolumeDown => "Volume\n-1 dB",
         VolumeReset => "Volume\n0 dB",
+        NormalizeVolume => "Normalize\nvolume",
         AddVideoTrack => "Add video\ntrack",
         AddAudioTrack => "Add audio\ntrack",
         MuteTracks => "Mute\ntrack",

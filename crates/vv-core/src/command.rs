@@ -80,6 +80,7 @@ pub enum CommandLabel {
     ClipSpeed,
     FreezeFrame,
     RemoveSilences,
+    NormalizeVolume,
     CutWords,
     AddMarker,
     EditMarker,
@@ -2058,6 +2059,23 @@ pub fn set_clip_gain(
         CommandLabel::Gain,
         value,
         |c| &mut c.effects.gain_db.default,
+    )
+}
+
+/// The whole gain, keyframes included.
+pub fn set_clip_gain_curve(
+    timeline: TimelineId,
+    track_index: usize,
+    clip_id: ClipId,
+    value: Keyframed<f32>,
+) -> SetClipValue<Keyframed<f32>> {
+    SetClipValue::new(
+        timeline,
+        track_index,
+        clip_id,
+        CommandLabel::Gain,
+        value,
+        |c| &mut c.effects.gain_db,
     )
 }
 

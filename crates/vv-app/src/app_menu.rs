@@ -396,6 +396,10 @@ impl VenturiApp {
                             self.start_export();
                             ui.close();
                         }
+                        if icons::menu_item(ui, true, None, t!("menu.youtube")).clicked() {
+                            self.open_youtube(std::path::Path::new(""));
+                            ui.close();
+                        }
                         if icons::menu_item(
                             ui,
                             self.timeline_id.is_some(),
@@ -660,6 +664,21 @@ impl VenturiApp {
                         .clicked()
                         {
                             self.timeline_state.silence_dialog_requested =
+                                Some(self.timeline_state.selected.iter().copied().collect());
+                            ui.close();
+                        }
+                        if icons::menu_item(
+                            ui,
+                            !self.timeline_state.selected.is_empty(),
+                            None,
+                            keymap.menu_label(
+                                &t!("timeline.normalize_volume"),
+                                Action::NormalizeVolume,
+                            ),
+                        )
+                        .clicked()
+                        {
+                            self.timeline_state.normalize_requested =
                                 Some(self.timeline_state.selected.iter().copied().collect());
                             ui.close();
                         }
@@ -1079,6 +1098,7 @@ fn command_label(label: vv_core::CommandLabel) -> std::borrow::Cow<'static, str>
         L::ClipSpeed => t!("history.clip_speed"),
         L::FreezeFrame => t!("history.freeze_frame"),
         L::RemoveSilences => t!("history.remove_silences"),
+        L::NormalizeVolume => t!("history.normalize_volume"),
         L::CutWords => t!("history.cut_words"),
         L::AddMarker => t!("history.add_marker"),
         L::EditMarker => t!("history.edit_marker"),

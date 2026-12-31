@@ -64,6 +64,10 @@ timeline.freeze_frame:
   en: "Freeze frame"
   it: "Fermo immagine"
 
+timeline.normalize_volume:
+  en: "Normalize volume"
+  it: "Normalizza volume"
+
 timeline.remove_silences:
   en: "Remove silences…"
   it: "Rimuovi silenzi…"

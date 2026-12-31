@@ -597,6 +597,14 @@ impl VenturiApp {
     /// Closing the window is suspended until the user answers
     /// "save the changes?"; then it is requested again.
     pub(crate) fn handle_close_request(&mut self, ctx: &egui::Context) {
+        if self.youtube.holds_quit() {
+            if self.quit_confirmed || ctx.input(|i| i.viewport().close_requested()) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                self.quit_confirmed = false;
+                self.youtube.ask_before_quit();
+            }
+            return;
+        }
         if self.quit_confirmed {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
@@ -881,7 +889,7 @@ impl VenturiApp {
         if self.export.is_some() || self.export_dialog.is_some() {
             return;
         }
-        let dialog = match self.last_export_settings.clone() {
+        let mut dialog = match self.last_export_settings.clone() {
             Some(settings) => {
                 export_dialog::ExportDialog::new(settings, crate::hw_decode::export_choices())
             }
@@ -894,6 +902,7 @@ impl VenturiApp {
                 crate::hw_decode::export_choices(),
             ),
         };
+        dialog.upload = self.upload_exports;
         self.export_dialog = Some(dialog);
     }
 
@@ -916,9 +925,14 @@ impl VenturiApp {
             export_dialog::ExportDialogAction::None => {}
             export_dialog::ExportDialogAction::Cancel => self.export_dialog = None,
             export_dialog::ExportDialogAction::Export { settings, range } => {
+                self.upload_exports = dialog.upload;
                 self.export_dialog = None;
                 self.last_export_settings = Some(settings.clone());
+                let file = settings.output_path.clone();
                 self.run_export(timeline_id, settings, range);
+                if self.upload_exports && self.export.is_some() {
+                    self.open_youtube_for_export(&file);
+                }
             }
         }
     }
@@ -1010,7 +1024,7 @@ impl VenturiApp {
             return;
         };
 
-        let (current, total, done, error, elapsed, fps, file_name, pipeline) = {
+        let (current, total, done, error, elapsed, fps, output_path, pipeline) = {
             let p = state.progress.lock().unwrap();
             let stage = |name, accelerator, stats| StageRow {
                 name,
@@ -1048,14 +1062,16 @@ impl VenturiApp {
                 p.error.as_ref().map(export_error_message),
                 p.elapsed,
                 p.fps(),
-                p.output_path
-                    .file_name()
-                    .map(|name| name.to_string_lossy().into_owned()),
+                p.output_path.clone(),
                 pipeline,
             )
         };
+        let file_name = output_path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned());
 
         let mut should_close = false;
+        let mut upload = false;
         let screen_center = ui.ctx().content_rect().center();
         egui::Window::new(t!("project.export_window_title").into_owned())
             .id(egui::Id::new("export_progress"))
@@ -1140,6 +1156,18 @@ impl VenturiApp {
                         if done && ui.button(t!("common.close")).clicked() {
                             should_close = true;
                         }
+                        if file_name.is_some()
+                            && error.is_none()
+                            && ui.button(t!("export.open_folder")).clicked()
+                        {
+                            crate::project_manager::show_in_folder(&output_path);
+                        }
+                        if done
+                            && error.is_none()
+                            && ui.button(t!("youtube.upload_export")).clicked()
+                        {
+                            upload = true;
+                        }
                     });
                 });
             });
@@ -1149,7 +1177,10 @@ impl VenturiApp {
             ui.ctx().request_repaint();
         }
 
-        if should_close {
+        if upload {
+            self.open_youtube(&output_path);
+        }
+        if should_close || upload {
             self.export = None;
         }
     }

@@ -7,6 +7,17 @@ use vv_core::{CrossTransition, Ease, PushDirection, Rational, Track, Transition,
 /// 25 fps at the default 60 px/s: 2.4 px per frame.
 const PX_PER_FRAME: f32 = 2.4;
 
+fn texts_of(shape: &egui::Shape, out: &mut Vec<(String, egui::Rect)>) {
+    match shape {
+        egui::Shape::Text(text) => out.push((
+            text.galley.text().to_owned(),
+            text.galley.rect.translate(text.pos.to_vec2()),
+        )),
+        egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| texts_of(s, out)),
+        _ => {}
+    }
+}
+
 struct Harness {
     ctx: egui::Context,
     project: Project,
@@ -22,6 +33,8 @@ struct Harness {
     entered: Option<(TimelineId, ClipId, FrameIdx)>,
     /// Where the last frame showed that a dragged media would land.
     drop_ghosts: Vec<egui::Rect>,
+    /// Every text of the last frame and where it is.
+    texts: Vec<(String, egui::Rect)>,
 }
 
 impl Harness {
@@ -46,6 +59,7 @@ impl Harness {
             modifiers: egui::Modifiers::NONE,
             entered: None,
             drop_ghosts: Vec::new(),
+            texts: Vec::new(),
         };
         // Two frames: the first one only lays the panes out.
         harness.frame(Vec::new());
@@ -95,6 +109,10 @@ impl Harness {
                 _ => None,
             })
             .collect();
+        self.texts.clear();
+        for shape in &output.shapes {
+            texts_of(&shape.shape, &mut self.texts);
+        }
         self.entered = entered.or(self.entered);
     }
 
@@ -125,6 +143,21 @@ impl Harness {
         }
         self.frame(vec![button(picked_up + delta, false)]);
         self.release_rects = self.state.clip_rects.clone();
+        self.frame(Vec::new());
+    }
+
+    fn right_click(&mut self, pos: egui::Pos2) {
+        self.frame(vec![egui::Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            self.frame(vec![egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: self.modifiers,
+            }]);
+        }
+        // The first frame of a menu only measures it.
+        self.frame(Vec::new());
         self.frame(Vec::new());
     }
 
@@ -985,4 +1018,42 @@ fn the_horizontal_scrollbar_moves_the_timeline() {
     h.click(bar);
     h.frame(Vec::new());
     assert_eq!(h.rect(ClipId(900)).left(), start);
+}
+
+#[test]
+fn the_menu_of_an_audio_clip_asks_to_normalize_it() {
+    let label = t!("timeline.normalize_volume").into_owned();
+    // On the volume line, which has a gesture of its own, and off it.
+    for off_the_line in [0.0, 12.0] {
+        let mut h = Harness::new(Vec::new());
+        let media = h.project.media_pool.insert(vv_core::MediaItem {
+            path: "a.wav".into(),
+            meta: vv_core::MediaMeta {
+                duration_frames: 200,
+                fps: Rational::new(25, 1),
+                width: 0,
+                height: 0,
+                has_video: false,
+                has_audio: true,
+                sample_rate: 48_000,
+                channels: 1,
+                audio_streams: 1,
+                file: Default::default(),
+            },
+            content_hash: 1,
+            compound: None,
+            folder: None,
+        });
+        let source = ClipSource::Media(media);
+        let clip = Clip::from_source_range(ClipId(1), source, 0, 200, 0, Rational::one());
+        h.project.timelines[h.timeline_id].tracks = vec![track(TrackKind::Audio, vec![clip])];
+        h.frame(Vec::new());
+        let rect = h.rect(ClipId(1));
+        let line = gain_line_y(0.0, rect);
+        h.right_click(egui::pos2(rect.center().x, line + off_the_line));
+        let item = h.texts.iter().find(|(text, _)| *text == label);
+        let at = item.expect("the menu is open").1.center();
+        h.click(at);
+        assert_eq!(h.state.normalize_requested, Some(vec![(0, ClipId(1))]));
+    }
 }

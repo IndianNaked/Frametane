@@ -233,13 +233,23 @@ pub(crate) fn date(time: SystemTime) -> String {
     format!("{year}-{month:02}-{day:02}")
 }
 
+/// The folder alone while the file is not there: Explorer would open Documents.
+/// It also needs backslashes. A file name cannot hold quotes.
+#[cfg(windows)]
+fn explorer_argument(path: &Path) -> String {
+    let path: PathBuf = path.components().collect();
+    match path.parent() {
+        Some(folder) if !path.exists() => format!("\"{}\"", folder.display()),
+        _ => format!("/select,\"{}\"", path.display()),
+    }
+}
+
 pub(crate) fn show_in_folder(path: &Path) {
     #[cfg(windows)]
     let command = {
         use std::os::windows::process::CommandExt;
         let mut command = std::process::Command::new("explorer");
-        // A file name cannot hold quotes.
-        command.raw_arg(format!("/select,\"{}\"", path.display()));
+        command.raw_arg(explorer_argument(path));
         command
     };
     #[cfg(target_os = "macos")]

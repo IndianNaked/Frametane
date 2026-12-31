@@ -81,6 +81,7 @@ the part that has to be perfect.
   search them by name or by key in Settings > Keyboard shortcuts.
 - **Stream Deck keys.** Every command as a native Stream Deck action that lights
   up while it is on: see [docs/STREAM_DECK.md](docs/STREAM_DECK.md).
+- **YouTube**: upload a finished export, now or on a schedule ([how to connect a channel](docs/YOUTUBE.md)).
 - **A library shared by all projects.** Media and compound clips you reuse
   everywhere, and property presets (a 2x punch-in with its easing, a drop
   shadow, a voice level) applied with a drag or a shortcut, timed from the

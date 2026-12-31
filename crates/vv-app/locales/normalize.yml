@@ -1,0 +1,25 @@
+_version: 2
+
+normalize.title:
+  en: "Normalize volume"
+  it: "Normalizza volume"
+
+normalize.measuring:
+  en: "Measuring how loud the audio sounds..."
+  it: "Misurazione del volume percepito..."
+
+normalize.limiter_added:
+  en: "The volume is set. Loud spikes were in the way, so a Limiter was added to the master in the mixer: it turns only those down and keeps them from distorting."
+  it: "Il volume è impostato. C'erano picchi troppo forti, quindi è stato aggiunto un Limiter al master nel mixer: abbassa solo quelli e impedisce che distorcano."
+
+normalize.held_back:
+  en: "%{count} clip(s) could not be made as loud as YouTube plays: %{lufs} LUFS instead of %{target}. Their loud spikes are too far above the rest."
+  it: "%{count} clip non hanno raggiunto il volume di YouTube: %{lufs} LUFS invece di %{target}. I loro picchi sono troppo sopra il resto."
+
+normalize.silent:
+  en: "%{count} clip(s) left as they were: silent, or too short to measure."
+  it: "%{count} clip lasciate com'erano: silenziose o troppo brevi da misurare."
+
+normalize.failed:
+  en: "The volume could not be measured: %{error}"
+  it: "Impossibile misurare il volume: %{error}"

@@ -41,6 +41,7 @@ mod mix_buffers;
 mod mixer_panel;
 mod motion_blur_panel;
 mod new_timeline_dialog;
+mod normalize_volume;
 mod paste_attributes;
 mod paste_image;
 mod plugin_editors;
@@ -78,6 +79,8 @@ mod voiceover;
 mod waveform_worker;
 #[cfg(target_os = "linux")]
 mod wayland_dnd;
+mod youtube;
+mod youtube_window;
 
 use eframe::wgpu;
 use icons::Icon;
@@ -464,6 +467,8 @@ struct VenturiApp {
     fonts: FontCatalog,
 
     export: Option<ExportUiState>,
+    /// The last answer to "Upload to YouTube" in the export window.
+    upload_exports: bool,
     export_dialog: Option<export_dialog::ExportDialog>,
     new_timeline_dialog: Option<NewTimelineDialog>,
     paste_attributes: Option<PasteAttributesDialog>,
@@ -491,6 +496,8 @@ struct VenturiApp {
     save_requested: bool,
     speed_dialog: Option<speed_dialog::SpeedDialog>,
     silence_dialog: Option<silence_dialog::SilenceDialog>,
+    normalize_volume: Option<normalize_volume::NormalizeVolume>,
+    youtube: youtube_window::YouTube,
     /// Proposed again at the next silence removal of the session.
     silence_params: vv_session::silence::SilenceParams,
     transcript_panel: transcript_panel::TranscriptPanel,
@@ -643,6 +650,7 @@ impl Default for VenturiApp {
             properties_tab: PropertiesTab::Video,
             fonts: FontCatalog::default(),
             export: None,
+            upload_exports: false,
             export_dialog: None,
             new_timeline_dialog: None,
             paste_attributes: None,
@@ -665,6 +673,8 @@ impl Default for VenturiApp {
             save_requested: false,
             speed_dialog: None,
             silence_dialog: None,
+            normalize_volume: None,
+            youtube: Default::default(),
             silence_params: Default::default(),
             transcript_panel: Default::default(),
             langpacks: Default::default(),
@@ -4802,6 +4812,11 @@ impl VenturiApp {
             self.open_silence_dialog(ui.ctx(), targets);
         }
         self.show_silence_dialog(ui.ctx());
+        if let Some(clips) = self.timeline_state.normalize_requested.take() {
+            self.normalize_volume(ui.ctx(), &clips);
+        }
+        self.show_normalize_volume(ui.ctx());
+        self.youtube.show(ui.ctx());
 
         // Targets of the panel: the selected clips by track kind, in order
         // (track, start). The frame of each is the playhead in its own source
