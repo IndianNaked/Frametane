@@ -12,7 +12,7 @@ use std::time::Duration;
 use sha2::{Digest, Sha256};
 
 /// Goes up with every release: the N of its tag, `windows-<version>-N`.
-pub(crate) const BUILD: u32 = 8;
+pub(crate) const BUILD: u32 = 9;
 
 const REPOSITORY: &str = "IndianNaked/Frametane";
 const GITHUB_API: &str = "https://api.github.com";

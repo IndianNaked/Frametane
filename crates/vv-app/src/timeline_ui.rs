@@ -107,6 +107,7 @@ pub struct TimelineState {
     /// Selected gap (track, start, end), an alternative to `selected`:
     /// it is closed with a ripple delete. The space at the end is not a gap.
     pub selected_gap: Option<(usize, FrameIdx, FrameIdx)>,
+    last_snip: Option<Snip>,
     /// Selected transition (single edge or crossing), an alternative to
     /// `selected`: a click on it replaces any clip selection,
     /// even a multiple one — the properties panel shows its
@@ -260,6 +261,15 @@ struct VolumeDragState {
     original_db: f32,
     accum_px: f32,
     group: vv_core::GroupMark,
+}
+
+/// Where the last trim or delete left a hole. Forgotten at the next edit.
+#[derive(Debug, Clone, Copy)]
+struct Snip {
+    timeline: TimelineId,
+    track_index: usize,
+    start: FrameIdx,
+    history_position: usize,
 }
 
 /// (clip_id, track_index, offset, edge) of a clip trimmed along with the primary one.
@@ -445,6 +455,7 @@ impl Default for TimelineState {
             last_rendered_pps: 60.0,
             gesture: None,
             selected_gap: None,
+            last_snip: None,
             selected_transition: None,
             clipboard: Vec::new(),
             open_selected_compound: false,
@@ -611,6 +622,28 @@ impl TimelineState {
         }) {
             self.selected_transition = None;
         }
+    }
+
+    /// To be called after the edit is in `history`.
+    pub fn remember_snip(
+        &mut self,
+        history: &History,
+        timeline: TimelineId,
+        (track_index, start): (usize, FrameIdx),
+    ) {
+        self.last_snip = Some(Snip {
+            timeline,
+            track_index,
+            start,
+            history_position: history.position(),
+        });
+    }
+
+    /// The hole of the last edit, if it was a trim or a delete.
+    pub fn last_snip(&self, history: &History, timeline: TimelineId) -> Option<(usize, FrameIdx)> {
+        self.last_snip
+            .filter(|s| s.timeline == timeline && s.history_position == history.position())
+            .map(|s| (s.track_index, s.start))
     }
 
     /// Empties the selection (clips, gap and transition).
@@ -5817,6 +5850,12 @@ pub(crate) fn apply_pending_action(
             vv_core::edit::slip_clips(project, history, timeline_id, &clips, delta);
         }
         PendingAction::Trim { trims, overwritten } => {
+            let snip = trims
+                .first()
+                .and_then(|&(clip_id, track_index, edge, value)| {
+                    let clip = project.timelines[timeline_id].clip(track_index, clip_id)?;
+                    Some((track_index, snip_start(clip, edge, value)))
+                });
             // The stretch gained by lengthening overwrites what was there; the trimmed
             // clips stay out, or they would cut themselves.
             let exclude: Vec<(usize, ClipId)> = trims
@@ -5851,6 +5890,9 @@ pub(crate) fn apply_pending_action(
                     commands,
                 )),
             );
+            if let Some(snip) = snip {
+                state.remember_snip(history, timeline_id, snip);
+            }
         }
         PendingAction::SetFade {
             track_index,
@@ -6660,6 +6702,14 @@ fn clips_intersecting_rect(
         })
         .map(|v| (v.track_index, v.clip.id))
         .collect()
+}
+
+/// Where the hole begins that a trim of `clip` to `new_value` leaves.
+pub(crate) fn snip_start(clip: &Clip, edge: TrimEdge, new_value: FrameIdx) -> FrameIdx {
+    match edge {
+        TrimEdge::Start => clip.timeline_start.min(new_value),
+        TrimEdge::End => new_value,
+    }
 }
 
 /// The gap covering `frame` on the track, if followed by another clip.

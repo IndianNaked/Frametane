@@ -136,6 +136,14 @@ menu.ripple_delete_hint:
   en: "Removes the clip and closes the gap on every track, keeping A/V sync"
   it: "Rimuove la clip e chiude il gap su tutte le track, mantenendo il sync A/V"
 
+menu.close_gap:
+  en: "Close gap"
+  it: "Chiudi gap"
+
+menu.close_gap_hint:
+  en: "Moves everything after the last trim left to it, keeping the other gaps"
+  it: "Sposta a sinistra, fino all'ultimo trim, tutto ciò che lo segue, mantenendo gli altri gap"
+
 menu.split:
   en: "Split"
   it: "Dividi"

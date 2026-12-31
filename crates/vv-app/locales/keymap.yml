@@ -117,6 +117,9 @@ action.ripple_trim_start:
 action.ripple_trim_end:
   en: "Ripple trim end to playhead"
   it: "Trim ripple della fine al playhead"
+action.close_gap:
+  en: "Close the gap left by a trim"
+  it: "Chiudi il gap lasciato da un trim"
 action.remove_silences:
   en: "Remove silences..."
   it: "Rimuovi silenzi..."

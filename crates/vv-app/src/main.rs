@@ -3488,12 +3488,21 @@ impl VenturiApp {
             return;
         }
         let selected: Vec<(usize, ClipId)> = self.timeline_state.selected.iter().copied().collect();
+        let timeline = &self.session.project.timelines[timeline_id];
+        let snip = selected
+            .iter()
+            .filter_map(|&(track, id)| Some((track, timeline.clip(track, id)?.timeline_start)))
+            .min_by_key(|&(_, start)| start);
         vv_core::edit::delete_clips(
             &mut self.session.project,
             &mut self.session.history,
             timeline_id,
             &selected,
         );
+        if let Some(snip) = snip {
+            self.timeline_state
+                .remember_snip(&self.session.history, timeline_id, snip);
+        }
         self.timeline_state.clear_selection();
         self.sync_selection_to_playhead();
     }

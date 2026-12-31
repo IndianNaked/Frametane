@@ -46,6 +46,7 @@ pub enum CommandLabel {
     DuplicateClips,
     DeleteClips,
     RippleDelete,
+    CloseGap,
     MoveClips,
     TrimClips,
     SlipClips,
@@ -976,17 +977,7 @@ impl Command for RippleDeleteGap {
         }
         self.shifted = shifted;
         self.markers_before = tl.markers.clone();
-        // A marker inside the closed gap lands on its start instead of
-        // vanishing with the removed material.
-        let gap_end = self.gap_start + self.gap_len;
-        for marker in &mut tl.markers {
-            if marker.start >= gap_end {
-                marker.start -= self.gap_len;
-            } else if marker.start >= self.gap_start {
-                marker.start = self.gap_start;
-            }
-        }
-        tl.markers.sort_by_key(|m| m.start);
+        close_markers(&mut tl.markers, self.gap_start, self.gap_len);
     }
 
     fn undo(&self, project: &mut Project) {
@@ -999,6 +990,76 @@ impl Command for RippleDeleteGap {
         for track in &mut tl.tracks {
             resort(track);
         }
+        tl.markers = self.markers_before.clone();
+    }
+}
+
+/// A marker inside the closed gap lands on its start instead of vanishing
+/// with the removed material.
+fn close_markers(markers: &mut [Marker], gap_start: FrameIdx, gap_len: FrameIdx) {
+    for marker in &mut *markers {
+        if marker.start >= gap_start + gap_len {
+            marker.start -= gap_len;
+        } else if marker.start >= gap_start {
+            marker.start = gap_start;
+        }
+    }
+    markers.sort_by_key(|m| m.start);
+}
+
+/// Closes a gap moving each clip by its own `shifts`, so that none lands on
+/// another. See `edit::close_gap`.
+#[derive(Debug)]
+pub struct CloseGap {
+    pub timeline: TimelineId,
+    pub gap_start: FrameIdx,
+    pub gap_len: FrameIdx,
+    /// Track, clip and frames to the left.
+    pub shifts: Vec<(usize, ClipId, FrameIdx)>,
+    markers_before: Vec<Marker>,
+}
+
+impl CloseGap {
+    pub fn new(
+        timeline: TimelineId,
+        gap_start: FrameIdx,
+        gap_len: FrameIdx,
+        shifts: Vec<(usize, ClipId, FrameIdx)>,
+    ) -> Self {
+        Self {
+            timeline,
+            gap_start,
+            gap_len,
+            shifts,
+            markers_before: Vec::new(),
+        }
+    }
+
+    fn shift(&self, timeline: &mut Timeline, direction: FrameIdx) {
+        for &(track_index, clip_id, frames) in &self.shifts {
+            if let Some(clip) = timeline.clip_mut(track_index, clip_id) {
+                clip.timeline_start += direction * frames;
+            }
+        }
+        timeline.tracks.iter_mut().for_each(resort);
+    }
+}
+
+impl Command for CloseGap {
+    fn label(&self) -> CommandLabel {
+        CommandLabel::CloseGap
+    }
+
+    fn apply(&mut self, project: &mut Project) {
+        let tl = &mut project.timelines[self.timeline];
+        self.shift(tl, -1);
+        self.markers_before = tl.markers.clone();
+        close_markers(&mut tl.markers, self.gap_start, self.gap_len);
+    }
+
+    fn undo(&self, project: &mut Project) {
+        let tl = &mut project.timelines[self.timeline];
+        self.shift(tl, 1);
         tl.markers = self.markers_before.clone();
     }
 }

@@ -541,6 +541,18 @@ impl VenturiApp {
                             ui,
                             true,
                             None,
+                            keymap.menu_label(&t!("menu.close_gap"), Action::CloseGap),
+                        )
+                        .on_hover_text(t!("menu.close_gap_hint"))
+                        .clicked()
+                        {
+                            self.close_gap();
+                            ui.close();
+                        }
+                        if icons::menu_item(
+                            ui,
+                            true,
+                            None,
                             keymap.menu_label(&t!("menu.split"), Action::Split),
                         )
                         .on_hover_text(t!("menu.split_hint"))
@@ -1016,6 +1028,7 @@ fn command_label(label: vv_core::CommandLabel) -> std::borrow::Cow<'static, str>
         L::DuplicateClips => t!("history.duplicate_clips"),
         L::DeleteClips => t!("history.delete_clips"),
         L::RippleDelete => t!("history.ripple_delete"),
+        L::CloseGap => t!("history.close_gap"),
         L::MoveClips => t!("history.move_clips"),
         L::TrimClips => t!("history.trim_clips"),
         L::SlipClips => t!("history.slip_clips"),

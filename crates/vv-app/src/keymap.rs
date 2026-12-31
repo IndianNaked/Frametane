@@ -100,6 +100,7 @@ actions! {
         RippleTrimEnd "ripple_trim_end" ["W"],
         Delete "delete" ["Delete", "Backspace"],
         RippleDelete "ripple_delete" ["IntlBackslash", "Ctrl+Delete"],
+        CloseGap "close_gap" ["G"],
         RemoveSilences "remove_silences" [],
     }
     Edit {

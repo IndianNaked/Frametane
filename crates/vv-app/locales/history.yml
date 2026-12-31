@@ -76,6 +76,10 @@ history.ripple_delete:
   en: "Ripple delete"
   it: "Ripple delete"
 
+history.close_gap:
+  en: "Close gap"
+  it: "Chiudi gap"
+
 history.move_clips:
   en: "Move clips"
   it: "Sposta clip"

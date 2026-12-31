@@ -158,6 +158,127 @@ fn ripple_delete_clips_takes_the_link_group_and_closes_merged_holes() {
 }
 
 #[test]
+fn close_gap_moves_all_that_follows_and_keeps_the_other_gaps() {
+    let (mut project, tl) = project_with_tracks(&[TrackKind::Video, TrackKind::Video]);
+    let mut history = History::default();
+    for (track, start, len) in [
+        (0, 0, 30),
+        (0, 50, 20),
+        (0, 80, 20),
+        (1, 60, 10),
+        (1, 95, 5),
+    ] {
+        put(&mut project, &mut history, tl, track, start, len);
+    }
+    let before = snapshot(&project, tl);
+
+    assert!(close_gap(&mut project, &mut history, tl, 0, 30));
+
+    assert_eq!(
+        spans(&project, tl, 0),
+        [(0, 30, 0), (30, 50, 0), (60, 80, 0)]
+    );
+    assert_eq!(spans(&project, tl, 1), [(40, 50, 0), (75, 80, 0)]);
+    history.undo(&mut project);
+    assert_eq!(snapshot(&project, tl), before);
+}
+
+#[test]
+fn close_gap_never_puts_a_clip_over_another() {
+    let (mut project, tl) = project_with_tracks(&[TrackKind::Video, TrackKind::Audio]);
+    let mut history = History::default();
+    // Music across the gap, a song right after it, and one with room to move.
+    for (track, start, len) in [
+        (0, 0, 30),
+        (0, 50, 50),
+        (1, 0, 60),
+        (1, 65, 10),
+        (1, 200, 10),
+    ] {
+        put(&mut project, &mut history, tl, track, start, len);
+    }
+
+    assert!(close_gap(&mut project, &mut history, tl, 0, 30));
+
+    assert_eq!(spans(&project, tl, 0), [(0, 30, 0), (30, 80, 0)]);
+    assert_eq!(
+        spans(&project, tl, 1),
+        [(0, 60, 0), (60, 70, 0), (180, 190, 0)]
+    );
+}
+
+#[test]
+fn close_gap_keeps_linked_clips_in_sync() {
+    let (mut project, tl) = project_with_tracks(&[TrackKind::Video, TrackKind::Audio]);
+    let mut history = History::default();
+    put(&mut project, &mut history, tl, 0, 0, 30);
+    put(&mut project, &mut history, tl, 1, 0, 35);
+    // The sound begins before the video, and has only 5 frames of room.
+    let video = put(&mut project, &mut history, tl, 0, 50, 50);
+    let audio = put(&mut project, &mut history, tl, 1, 40, 60);
+    let link = LinkClips::new(tl, vec![(0, video), (1, audio)]);
+    history.do_command(&mut project, Box::new(link));
+    put(&mut project, &mut history, tl, 0, 120, 10);
+
+    assert!(close_gap(&mut project, &mut history, tl, 0, 30));
+
+    let video = [(0, 30, 0), (45, 95, 0), (115, 125, 0)];
+    assert_eq!(spans(&project, tl, 0), video);
+    assert_eq!(spans(&project, tl, 1), [(0, 35, 0), (35, 95, 0)]);
+}
+
+#[test]
+fn close_gap_needs_a_gap_with_a_clip_after_it() {
+    let (mut project, tl) = project_with_tracks(&[TrackKind::Video, TrackKind::Video]);
+    let mut history = History::default();
+    put(&mut project, &mut history, tl, 0, 0, 30);
+    put(&mut project, &mut history, tl, 0, 50, 10);
+    let locked = put(&mut project, &mut history, tl, 1, 70, 10);
+    lock(&mut project, &mut history, tl, 1);
+    let position = history.position();
+
+    for (track, start) in [(0, 10), (0, 60), (1, 0), (9, 0)] {
+        assert!(!close_gap(&mut project, &mut history, tl, track, start));
+    }
+    assert_eq!(history.position(), position);
+    assert!(close_gap(&mut project, &mut history, tl, 0, 30));
+    let start = project.timelines[tl]
+        .clip(1, locked)
+        .unwrap()
+        .timeline_start;
+    assert_eq!(start, 70, "a locked track stays");
+}
+
+#[test]
+fn close_gap_brings_the_markers_along() {
+    let (mut project, tl) = project_with_tracks(&[TrackKind::Video]);
+    let mut history = History::default();
+    put(&mut project, &mut history, tl, 0, 0, 30);
+    put(&mut project, &mut history, tl, 0, 50, 50);
+    project.timelines[tl].markers = [10, 40, 60]
+        .map(|start| crate::Marker {
+            id: MarkerId(start as u64),
+            start,
+            duration: 0,
+            note: String::new(),
+            color: crate::Marker::default_color(),
+        })
+        .to_vec();
+    let starts = |project: &Project| -> Vec<FrameIdx> {
+        project.timelines[tl]
+            .markers
+            .iter()
+            .map(|m| m.start)
+            .collect()
+    };
+
+    assert!(close_gap(&mut project, &mut history, tl, 0, 30));
+    assert_eq!(starts(&project), [10, 30, 40]);
+    history.undo(&mut project);
+    assert_eq!(starts(&project), [10, 40, 60]);
+}
+
+#[test]
 fn delete_ranges_ripple_merges_ranges_and_keeps_av_in_sync() {
     let (mut project, tl) = project_with_tracks(&[TrackKind::Video, TrackKind::Audio]);
     let mut history = History::default();

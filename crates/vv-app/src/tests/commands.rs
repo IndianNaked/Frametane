@@ -102,6 +102,92 @@ fn a_ripple_trim_closes_the_gap() {
     assert_eq!(app.session.history.position(), 2);
 }
 
+/// A second pair of clips after a gap of 10 frames.
+fn app_with_a_later_clip() -> VenturiApp {
+    let mut app = app();
+    let timeline = app.timeline_id.unwrap();
+    for track in [V, A] {
+        let tracks = &mut app.session.project.timelines[timeline].tracks;
+        let mut clip = tracks[track].clips[1].clone();
+        clip.id = ClipId(clip.id.0 + 100);
+        clip.linked_group = Some(vv_core::LinkGroupId(3));
+        clip.timeline_start = 110;
+        tracks[track].insert_sorted(clip);
+    }
+    app
+}
+
+#[test]
+fn the_gap_of_a_trim_closes_and_the_next_one_stays() {
+    for (edge, playhead, starts) in [
+        (
+            Action::TrimEndToPlayhead,
+            20,
+            [(0, 20), (20, 70), (80, 130)],
+        ),
+        (
+            Action::TrimStartToPlayhead,
+            70,
+            [(0, 50), (50, 80), (90, 140)],
+        ),
+    ] {
+        let mut app = app_with_a_later_clip();
+        app.timeline_state.playhead = playhead;
+        run(&mut app, edge);
+        run(&mut app, Action::CloseGap);
+        assert_eq!(spans(&app, V), starts);
+        assert_eq!(spans(&app, A), starts);
+        assert_eq!(app.timeline_state.playhead, starts[1].0);
+        assert_eq!(app.session.history.position(), 2);
+        run(&mut app, Action::CloseGap);
+        assert_eq!(spans(&app, V), starts, "pressed again it does nothing");
+    }
+}
+
+#[test]
+fn the_gap_of_a_dragged_edge_closes() {
+    let mut app = app_with_a_later_clip();
+    app.apply_to_timeline(PendingAction::Trim {
+        trims: vec![
+            (ClipId(1), V, TrimEdge::End, 30),
+            (ClipId(11), A, TrimEdge::End, 30),
+        ],
+        overwritten: Vec::new(),
+    });
+    app.timeline_state.playhead = 105;
+    run(&mut app, Action::CloseGap);
+    assert_eq!(spans(&app, V), [(0, 30), (30, 80), (90, 140)]);
+    assert_eq!(spans(&app, A), [(0, 30), (30, 80), (90, 140)]);
+}
+
+#[test]
+fn the_gap_of_a_deleted_piece_closes_wherever_the_playhead_is() {
+    let mut app = app_with_a_later_clip();
+    select(&mut app, &[(V, ClipId(1)), (A, ClipId(11))]);
+    app.delete_selected();
+    app.timeline_state.playhead = 105;
+    run(&mut app, Action::CloseGap);
+    assert_eq!(spans(&app, V), [(0, 50), (60, 110)]);
+    assert_eq!(spans(&app, A), [(0, 50), (60, 110)]);
+}
+
+#[test]
+fn without_a_trim_the_gap_is_the_one_pointed_at() {
+    let closed = [(0, 50), (50, 100), (100, 150)];
+    let point: [fn(&mut VenturiApp); 3] = [
+        |app| select(app, &[(V, ClipId(2)), (A, ClipId(12))]),
+        |app| app.timeline_state.playhead = 105,
+        |app| app.timeline_state.selected_gap = Some((V, 100, 110)),
+    ];
+    for point in point {
+        let mut app = app_with_a_later_clip();
+        point(&mut app);
+        run(&mut app, Action::CloseGap);
+        assert_eq!(spans(&app, V), closed);
+        assert_eq!(spans(&app, A), closed);
+    }
+}
+
 #[test]
 fn a_nudge_stops_at_the_start() {
     let mut app = app();

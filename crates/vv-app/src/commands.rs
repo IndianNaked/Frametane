@@ -89,6 +89,7 @@ impl VenturiApp {
             TrimEndToPlayhead => self.trim_to_playhead(TrimEdge::End),
             RippleTrimStart => self.ripple_trim_to_playhead(TrimEdge::Start),
             RippleTrimEnd => self.ripple_trim_to_playhead(TrimEdge::End),
+            CloseGap => self.close_gap(),
             RemoveSilences => {
                 self.timeline_state.silence_dialog_requested = self.selected_media();
             }
@@ -510,6 +511,9 @@ impl VenturiApp {
         if clips.is_empty() {
             return;
         }
+        let snip = self
+            .clip(clips[0])
+            .map(|clip| (clips[0].0, timeline_ui::snip_start(clip, edge, playhead)));
         let mark = self.session.history.begin_group();
         for clip in clips {
             vv_core::edit::trim_clip(
@@ -524,6 +528,71 @@ impl VenturiApp {
         self.session
             .history
             .end_group_as(mark, CommandLabel::TrimClips);
+        if let Some(snip) = snip {
+            self.timeline_state
+                .remember_snip(&self.session.history, timeline, snip);
+        }
+    }
+
+    /// The hole to close is the selected gap or, in this order, the one the
+    /// last edit left, the one after the selection, the one at the playhead.
+    pub(crate) fn close_gap(&mut self) {
+        let Some(timeline_id) = self.timeline_id else {
+            return;
+        };
+        let holes: Vec<(usize, FrameIdx)> =
+            if let Some((track, start, _)) = self.timeline_state.selected_gap {
+                vec![(track, start)]
+            } else {
+                self.timeline_state
+                    .last_snip(&self.session.history, timeline_id)
+                    .into_iter()
+                    .chain(self.hole_after_selection())
+                    .chain(self.holes_at_playhead())
+                    .collect()
+            };
+        for (track, start) in holes {
+            if vv_core::edit::close_gap(
+                &mut self.session.project,
+                &mut self.session.history,
+                timeline_id,
+                track,
+                start,
+            ) {
+                // Nothing is left selected: pressed again, it would close the
+                // next gap too.
+                self.timeline_state.clear_selection();
+                self.move_playhead_to_closed_gap(timeline_id, start);
+                return;
+            }
+        }
+    }
+
+    fn hole_after_selection(&self) -> Option<(usize, FrameIdx)> {
+        self.selected_clips()
+            .into_iter()
+            .filter_map(|key| Some((key.0, self.clip(key)?.timeline_end())))
+            .max_by_key(|&(_, end)| end)
+    }
+
+    fn holes_at_playhead(&self) -> Vec<(usize, FrameIdx)> {
+        if !self.timeline_state.selected.is_empty() {
+            return Vec::new();
+        }
+        let playhead = self.timeline_state.playhead;
+        let tracks = self.timeline().map_or(&[][..], |t| &t.tracks);
+        tracks
+            .iter()
+            .enumerate()
+            .filter(|(_, track)| !track.clips.iter().any(|c| c.contains(playhead)))
+            .map(|(index, track)| {
+                let ends = track.clips.iter().map(Clip::timeline_end);
+                (
+                    index,
+                    ends.filter(|&end| end <= playhead).max().unwrap_or(0),
+                )
+            })
+            .collect()
     }
 
     /// Removes from the nearest edge of the clips at the playhead to it, on

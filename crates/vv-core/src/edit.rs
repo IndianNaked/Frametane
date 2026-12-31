@@ -2,13 +2,13 @@
 //! the caller. Each operation is at most one undo step; a caller combining
 //! several wraps them in `History::begin_group`/`end_group` (groups nest).
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::{
-    AddTrack, Clip, ClipId, ClipSource, Command, CommandLabel, CompositeCommand, EffectStack,
-    FrameIdx, History, Keyframed, LiftDelete, LinkClips, LinkGroupId, MarkerId, MediaId, MoveClips,
-    Project, Rational, Rgba, RippleDeleteGap, SetMarker, SlipClip, SplitClip, Timeline, TimelineId,
-    TitleParams, Track, TrackKind, TrimClip, TrimEdge,
+    AddTrack, Clip, ClipId, ClipSource, CloseGap, Command, CommandLabel, CompositeCommand,
+    EffectStack, FrameIdx, History, Keyframed, LiftDelete, LinkClips, LinkGroupId, MarkerId,
+    MediaId, MoveClips, Project, Rational, Rgba, RippleDeleteGap, SetMarker, SlipClip, SplitClip,
+    Timeline, TimelineId, TitleParams, Track, TrackKind, TrimClip, TrimEdge,
 };
 
 pub type ClipRef = (usize, ClipId);
@@ -255,6 +255,129 @@ pub fn ripple_delete_gap(
     );
     cut_overlaps(project, history, timeline_id);
     history.end_group(mark);
+}
+
+/// Moves the clip after the gap at `start` on the track to `start`, and
+/// everything later, on every unlocked track, by as much: the other gaps stay
+/// as they are. A clip with no room stops against the one before it, and
+/// linked clips move together. Returns whether something moved.
+pub fn close_gap(
+    project: &mut Project,
+    history: &mut History,
+    timeline_id: TimelineId,
+    track_index: usize,
+    start: FrameIdx,
+) -> bool {
+    let tl = &project.timelines[timeline_id];
+    let Some((next, end)) = next_after_gap(tl, track_index, start) else {
+        return false;
+    };
+    let mut len = end - start;
+    let shifts = loop {
+        let shifts = gap_shifts(tl, track_index, start, end, len);
+        let moved = shifts
+            .iter()
+            .find(|&&(track, id, _)| (track, id) == (track_index, next))
+            .map_or(0, |&(_, _, shift)| shift);
+        if moved == 0 {
+            return false;
+        }
+        if moved == len {
+            break shifts;
+        }
+        // Everything keeps the pace of the clip after the gap.
+        len = moved;
+    };
+    // Counted from the clip that moves, not to pull markers left behind.
+    let command = CloseGap::new(timeline_id, end - len, len, shifts);
+    history.do_command(project, Box::new(command));
+    true
+}
+
+/// The clip after the empty space at `start` on an unlocked track, and where
+/// it begins.
+fn next_after_gap(tl: &Timeline, track: usize, start: FrameIdx) -> Option<(ClipId, FrameIdx)> {
+    let track = tl.tracks.get(track).filter(|t| !t.locked)?;
+    if track.clips.iter().any(|c| c.contains(start)) {
+        return None;
+    }
+    let next = track.clips.iter().find(|c| c.timeline_start > start)?;
+    Some((next.id, next.timeline_start))
+}
+
+fn gap_shifts(
+    tl: &Timeline,
+    gap_track: usize,
+    start: FrameIdx,
+    end: FrameIdx,
+    len: FrameIdx,
+) -> Vec<(usize, ClipId, FrameIdx)> {
+    let unlocked = || tl.tracks.iter().enumerate().filter(|(_, t)| !t.locked);
+    // What is before the gap stays, even if linked to something after it.
+    let staying: HashSet<LinkGroupId> = tl.tracks[gap_track]
+        .clips
+        .iter()
+        .filter(|c| c.timeline_start < start)
+        .filter_map(|c| c.linked_group)
+        .collect();
+    let group_of = |clip: &Clip| clip.linked_group.filter(|g| !staying.contains(g));
+    // Sound that begins before its video goes with it.
+    let moving: HashSet<LinkGroupId> = unlocked()
+        .flat_map(|(_, t)| &t.clips)
+        .filter(|c| c.timeline_start >= end)
+        .filter_map(group_of)
+        .collect();
+
+    let mut shifts: HashMap<ClipRef, FrameIdx> = HashMap::new();
+    for (index, track) in unlocked() {
+        for clip in &track.clips {
+            let shift = if group_of(clip).is_some_and(|g| moving.contains(&g)) {
+                len
+            } else {
+                (clip.timeline_start - start).clamp(0, len)
+            };
+            shifts.insert((index, clip.id), shift);
+        }
+    }
+    // Every shift only gets smaller, so this ends.
+    loop {
+        let mut changed = false;
+        let mut groups: HashMap<LinkGroupId, FrameIdx> = HashMap::new();
+        for (index, track) in unlocked() {
+            let mut previous_end = 0;
+            for clip in &track.clips {
+                let shift = shifts.get_mut(&(index, clip.id)).expect("inserted above");
+                let room = (clip.timeline_start - previous_end).max(0);
+                if *shift > room {
+                    *shift = room;
+                    changed = true;
+                }
+                previous_end = clip.timeline_end() - *shift;
+                if let Some(group) = group_of(clip) {
+                    let least = groups.entry(group).or_insert(*shift);
+                    *least = (*least).min(*shift);
+                }
+            }
+        }
+        for (index, track) in unlocked() {
+            for clip in &track.clips {
+                let Some(least) = group_of(clip).map(|g| groups[&g]) else {
+                    continue;
+                };
+                let shift = shifts.get_mut(&(index, clip.id)).expect("inserted above");
+                changed |= *shift > least;
+                *shift = least;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    shifts
+        .into_iter()
+        .filter(|&(_, shift)| shift > 0)
+        .map(|((track, id), shift)| (track, id, shift))
+        .collect()
 }
 
 /// How `delete_ranges` treats the removed material.
